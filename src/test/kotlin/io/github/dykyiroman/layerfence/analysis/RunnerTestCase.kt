@@ -70,6 +70,11 @@ abstract class RunnerTestCase : HeavyPlatformTestCase() {
         PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
     }
 
+    /** Leaves time to do something between a change and the run that follows it, also on a busy machine. */
+    protected fun delayRunsAfterChanges() {
+        service.changeDebounce = 3.seconds
+    }
+
     protected fun runManually() {
         service.requestRun(RunReason.MANUAL)
         waitUntilIdle()

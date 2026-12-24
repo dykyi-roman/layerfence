@@ -298,6 +298,8 @@ class ViolationsPanelTest : PanelTestCase() {
         panel
         runManually()
         waitForState("the list") { it.nodes.isNotEmpty() }
+        // The list has to stay as it is: a new run would report the old line again.
+        settings.runOnChange = false
         saveInIde(order, "<?php\n\nuse App\\Db;\n\nclass Order\n{\n    private Db \$db;\n}\n")
         panel.tree.selectionPath = panel.tree.getPathForRow(2)
         return FileEditorManager.getInstance(project)

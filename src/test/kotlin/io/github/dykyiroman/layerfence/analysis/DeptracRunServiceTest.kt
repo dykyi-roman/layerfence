@@ -129,6 +129,7 @@ class DeptracRunServiceTest : RunnerTestCase() {
     }
 
     fun testFiveSavesInARowGiveOneRun() {
+        delayRunsAfterChanges()
         fakeDeptrac("echo '${report()}'")
 
         repeat(5) { saveInIde("src/A.php") }
@@ -139,6 +140,7 @@ class DeptracRunServiceTest : RunnerTestCase() {
     }
 
     fun testASaveBeforeTheRunGivesNoSecondRun() {
+        delayRunsAfterChanges()
         fakeDeptrac("echo '${report()}'")
 
         saveInIde("src/A.php")
@@ -185,6 +187,7 @@ class DeptracRunServiceTest : RunnerTestCase() {
     }
 
     fun testManualRunSavesOpenDocumentsFirst() {
+        delayRunsAfterChanges()
         fakeDeptrac("cat src/A.php > seen.log\necho '${report()}'")
         saveInIde("src/A.php", "old\n")
         service.cancel()
