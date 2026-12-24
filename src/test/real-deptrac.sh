@@ -4,9 +4,11 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 
-project="$(cd "$(mktemp -d)" && pwd -P)"
-trap 'rm -rf "$project" || true' EXIT
-cp -R "$here/resources/project/." "$project"
+folder="$(cd "$(mktemp -d)" && pwd -P)"
+trap 'rm -rf "$folder" || true' EXIT
+# People have folders with spaces and with letters of their language.
+project="$folder/my shöp"
+cp -R "$here/resources/project" "$project"
 cd "$project"
 composer require --dev --no-interaction --no-progress "deptrac/deptrac:~$1.0"
 php vendor/bin/deptrac --version
@@ -29,5 +31,10 @@ COMMAND_NOT_FOUND | | no-such-program vendor/bin/deptrac
 check
 
 # Without the word "php". On Windows this starts the .bat file that Composer puts next to the script.
-export LAYERFENCE_REAL_COMMAND='vendor/bin/deptrac' LAYERFENCE_REAL_CONFIGS='deptrac.yaml' LAYERFENCE_REAL_FAILURES=''
+mv deptrac.yaml 'layer rules.yaml'
+export LAYERFENCE_REAL_COMMAND='vendor/bin/deptrac' LAYERFENCE_REAL_CONFIGS='layer rules.yaml' LAYERFENCE_REAL_FAILURES=''
+check
+
+# From PATH, as after "composer global require". On Windows this is a .bat file too.
+export LAYERFENCE_REAL_COMMAND='deptrac' PATH="$project/vendor/bin:$PATH"
 check

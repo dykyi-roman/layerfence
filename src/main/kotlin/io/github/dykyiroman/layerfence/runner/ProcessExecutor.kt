@@ -61,8 +61,16 @@ internal object ProcessExecutor {
                 ?.let { Outcome.Finished(it, stdout.toString(), stderr.toString()) }
                 ?: Outcome.TimedOut
         } finally {
-            if (!exitCode.isCompleted) OSProcessUtil.killProcessTree(handler.process)
+            if (!exitCode.isCompleted) stop(handler.process)
         }
+    }
+
+    /**
+     * Stops a program and everything it started. A program in another system, such as WSL, does not tell its process
+     * number, so `killProcessTree` would leave it running. Such a program is asked to stop itself.
+     */
+    internal fun stop(process: Process) {
+        if (OSProcessHandler.processCanBeKilledByOS(process)) OSProcessUtil.killProcessTree(process) else process.destroy()
     }
 
     private fun locate(program: String, directory: Path): String {

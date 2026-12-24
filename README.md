@@ -4,10 +4,10 @@
 
 See [Deptrac](https://github.com/deptrac/deptrac) violations in PhpStorm as soon as the code changes, not after the CI job fails.
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-dark.png">
   <img src="docs/images/editor-light.png" alt="In the Domain layer the class name CardTerminal is marked, and the tooltip says: Domain must not depend on Infrastructure. The panel below lists three violations grouped by layers">
-</picture>
+</picture></p>
 
 - Marks the class name that breaks a layer rule and says which layer must not depend on which
 - Lists all violations of the project in one panel, grouped by layers, with navigation to the code
@@ -24,17 +24,17 @@ See [Deptrac](https://github.com/deptrac/deptrac) violations in PhpStorm as soon
 
 ## Install
 
-1. Get the ZIP: build it with `./gradlew buildPlugin` and take it from `build/distributions`
+1. Download the ZIP from [Releases](https://github.com/dykyi-roman/layerfence/releases). If there is none yet, build it with `./gradlew buildPlugin` and take it from `build/distributions`
 2. In PhpStorm open **Settings | Plugins**, press the gear icon, choose **Install Plugin from Disk…** and select the ZIP
 
 ## Set up
 
 Open **Settings | PHP | Quality Tools | LayerFence**, fill in the command and press **Test**. The answer says what works and what does not.
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
   <img src="docs/images/settings-light.png" width="720" alt="The settings page with a command for a Docker container, one config file, one path mapping, and the answer: Deptrac works">
-</picture>
+</picture></p>
 
 ### Deptrac on this computer
 
@@ -53,6 +53,10 @@ Open **Settings | PHP | Quality Tools | LayerFence**, fill in the command and pr
 `docker compose exec php php vendor/bin/deptrac` works too. The container has to be running. Leave out `-it`: there is no terminal when the plugin runs the command.
 
 If the mapping is missing or wrong, **Test** suggests one.
+
+### Project inside WSL
+
+The command runs inside WSL, so `php vendor/bin/deptrac` needs no path mapping. A container needs one, as above. If a program works in the WSL terminal but not here, enter its full path.
 
 ### Good to know
 
@@ -88,7 +92,7 @@ If the mapping is missing or wrong, **Test** suggests one.
 - When you stop a run, or it takes too long, `docker exec` ends, but Deptrac inside the container finishes on its own.
 - **Inspect Code** shows the violations of the last report and runs nothing itself. Without a report it stays silent, so run the analysis first.
 - Files outside the project get no marks in the editor. Their violations are in the panel.
-- Projects inside WSL have not been tested.
+- On Windows, Deptrac in a container has been tested only with the project and Docker inside WSL.
 - There are no quick fixes and no diagram of the layers.
 
 ## Build

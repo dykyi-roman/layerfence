@@ -39,9 +39,10 @@ internal class ViolationLocator(
         } catch (_: InvalidPathException) {
             return Source(shown, false, null)
         }
+        // Not always the reported path: `/home/me/shop` inside WSL is `\\wsl.localhost\Ubuntu\home\me\shop` here.
+        val localPath = FileUtil.toSystemIndependentName(file.toString())
         // A path that is already absolute stays as reported, also a Windows one seen on another system.
-        val localPath = if (ABSOLUTE.containsMatchIn(shown)) shown else FileUtil.toSystemIndependentName(file.toString())
-        if (!Files.isRegularFile(file)) return Source(localPath, false, null)
+        if (!Files.isRegularFile(file)) return Source(if (ABSOLUTE.containsMatchIn(shown)) shown else localPath, false, null)
         val lines = try {
             val text = String(Files.readAllBytes(file), Charsets.UTF_8)
             // Checked after reading, so that a change made meanwhile is noticed too.

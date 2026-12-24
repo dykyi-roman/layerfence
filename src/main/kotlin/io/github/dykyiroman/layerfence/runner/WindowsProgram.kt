@@ -16,14 +16,17 @@ internal object WindowsProgram {
      * the [searchPath] and never in the project. Returns [program] itself when there is nothing better.
      */
     fun locate(program: String, workingDirectory: Path, searchPath: List<String>): String {
+        // A project inside WSL has a network path, and the IDE starts its programs in there, not on Windows.
+        if (workingDirectory.toString().startsWith("\\\\")) return program
         val names = (listOf(program) + extensions.map { program + it })
             .filter { name -> extensions.any { name.endsWith(it, ignoreCase = true) } }
         val folders = if (program.any { it == '/' || it == '\\' }) listOf(workingDirectory.toString()) else searchPath
         return folders.firstNotNullOfOrNull { folder -> names.firstNotNullOfOrNull { file(folder, it) } } ?: program
     }
 
+    /** A relative folder in the search path, such as `.`, would mean the folder of the IDE, so it does not count. */
     private fun file(folder: String, name: String): String? = try {
-        Path.of(folder).resolve(name).takeIf { Files.isRegularFile(it) }?.toString()
+        Path.of(folder).takeIf { it.isAbsolute }?.resolve(name)?.takeIf { Files.isRegularFile(it) }?.toString()
     } catch (_: InvalidPathException) {
         null
     }

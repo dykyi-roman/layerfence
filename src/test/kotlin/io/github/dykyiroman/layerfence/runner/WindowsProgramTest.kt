@@ -1,6 +1,7 @@
 package io.github.dykyiroman.layerfence.runner
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -48,6 +49,21 @@ class WindowsProgramTest {
         file("project/php.bat")
 
         assertEquals("php", locate("php", "missing"))
+    }
+
+    @Test
+    fun `a relative folder in the search path does not count`() {
+        assertTrue("the tests run in the folder of the build", Files.exists(Path.of("gradlew.bat")))
+
+        assertEquals("gradlew", WindowsProgram.locate("gradlew", project, listOf(".", "")))
+    }
+
+    @Test
+    fun `a program for a project inside WSL is left to the IDE`() {
+        file("php/php.exe")
+        val inWsl = Path.of("\\\\wsl.localhost\\Ubuntu\\home\\me\\shop")
+
+        assertEquals("php", WindowsProgram.locate("php", inWsl, listOf(folder.root.resolve("php").path)))
     }
 
     @Test

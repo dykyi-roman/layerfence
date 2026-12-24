@@ -1,6 +1,7 @@
 package io.github.dykyiroman.layerfence.analysis
 
 import com.intellij.codeInspection.InspectionManager
+import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.PsiManager
@@ -98,7 +99,7 @@ class RealProjectTest : RunnerTestCase() {
         val run = RunSettings(command, directory, configs)
         var answer = testButton(run)
         if (remote != null) {
-            assertEquals(PathMapping(directory, remote), answer.suggestion)
+            assertEquals(PathMapping(FileUtil.toSystemIndependentName(directory), remote), answer.suggestion)
             answer = testButton(run.copy(pathMappings = listOfNotNull(answer.suggestion)))
         }
 

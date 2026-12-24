@@ -76,6 +76,19 @@ class ViolationLocatorTest {
     }
 
     @Test
+    fun `a report without the drive of Windows still leads to the file`() {
+        file("<?php\n", startedAt.minusSeconds(1))
+        val path = folder.root.resolve("A.php").invariantSeparatorsPath
+
+        // Inside WSL the reports have no drive either.
+        val located = ViolationLocator(PathMapper(emptyList()), folder.root.toPath(), startedAt)
+            .locate(listOf(violation(path.substringAfter(':'), 1))).single()
+
+        assertTrue(located.fileFound)
+        assertEquals(path, located.localPath)
+    }
+
+    @Test
     fun `local paths always have forward slashes`() {
         val located = locate(violation("C:\\work\\src\\A.php", 1)).single()
 
