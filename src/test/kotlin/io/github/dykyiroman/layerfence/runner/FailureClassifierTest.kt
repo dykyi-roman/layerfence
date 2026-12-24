@@ -31,6 +31,21 @@ class FailureClassifierTest {
             stderr("Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?"),
         )
         assertEquals(
+            FailureKind.DOCKER_UNAVAILABLE,
+            stderr(
+                "failed to connect to the docker API at npipe:////./pipe/docker_engine; check if the path is correct " +
+                    "and if the daemon is running: open //./pipe/docker_engine: The system cannot find the file specified.",
+            ),
+        )
+        assertEquals(
+            FailureKind.DOCKER_UNAVAILABLE,
+            stderr(
+                "error during connect: this error may indicate that the docker daemon is not running: " +
+                    "Get \"http://%2F%2F.%2Fpipe%2Fdocker_engine/v1.24/containers/my-php/json\": " +
+                    "open //./pipe/docker_engine: The system cannot find the file specified.",
+            ),
+        )
+        assertEquals(
             FailureKind.TERMINAL_REQUIRED,
             stderr("cannot attach stdin to a TTY-enabled container because stdin is not a terminal"),
         )

@@ -7,6 +7,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.util.containers.CollectionFactory
 import com.jetbrains.php.lang.documentation.phpdoc.psi.PhpDocComment
 import com.jetbrains.php.lang.documentation.phpdoc.psi.PhpDocType
 import com.jetbrains.php.lang.psi.elements.ClassReference
@@ -117,7 +118,8 @@ internal class ViolationMarks(
     companion object {
         /** The violations of [snapshot] that belong to [virtualFile], also when it is opened through a link. */
         fun violationsOf(virtualFile: VirtualFile, snapshot: ReportSnapshot): List<LocatedViolation> {
-            val paths = setOfNotNull(virtualFile.path, virtualFile.canonicalPath)
+            // Letter case counts only where the file system tells it apart: a folder typed in the settings may differ.
+            val paths = CollectionFactory.createFilePathSet(listOfNotNull(virtualFile.path, virtualFile.canonicalPath))
             return snapshot.violations.filter { it.localPath in paths }
         }
     }

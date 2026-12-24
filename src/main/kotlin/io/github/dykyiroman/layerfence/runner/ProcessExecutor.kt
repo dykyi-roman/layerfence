@@ -3,12 +3,14 @@ package io.github.dykyiroman.layerfence.runner
 import com.intellij.execution.ExecutionException
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.configurations.GeneralCommandLine.ParentEnvironmentType
+import com.intellij.execution.configurations.PathEnvironmentVariableUtil
 import com.intellij.execution.process.OSProcessHandler
 import com.intellij.execution.process.OSProcessUtil
 import com.intellij.execution.process.ProcessEvent
 import com.intellij.execution.process.ProcessListener
 import com.intellij.execution.process.ProcessOutputType
 import com.intellij.openapi.util.Key
+import com.intellij.openapi.util.SystemInfo
 import com.intellij.util.io.BaseOutputReader
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +29,7 @@ internal object ProcessExecutor {
 
     suspend fun run(arguments: List<String>, directory: Path, timeout: Duration): Outcome = withContext(Dispatchers.IO) {
         // The console environment makes programs from the shell PATH visible to an IDE started from Finder.
-        val commandLine = GeneralCommandLine(arguments)
+        val commandLine = GeneralCommandLine(listOf(locate(arguments.first(), directory)) + arguments.drop(1))
             .withWorkingDirectory(directory)
             .withCharset(Charsets.UTF_8)
             .withParentEnvironmentType(ParentEnvironmentType.CONSOLE)
@@ -61,6 +63,12 @@ internal object ProcessExecutor {
         } finally {
             if (!exitCode.isCompleted) OSProcessUtil.killProcessTree(handler.process)
         }
+    }
+
+    private fun locate(program: String, directory: Path): String {
+        if (!SystemInfo.isWindows) return program
+        val searchPath = PathEnvironmentVariableUtil.getPathVariableValue()?.let(PathEnvironmentVariableUtil::getPathDirs)
+        return WindowsProgram.locate(program, directory, searchPath.orEmpty())
     }
 
     /** Deptrac says nothing until it is done, so the output is polled rarely. */

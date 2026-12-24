@@ -21,7 +21,13 @@ internal object FailureClassifier {
     /** Ordered: the first matching rule wins. */
     private val rules: List<Pair<FailureKind, (String) -> Boolean>> = listOf(
         rule(FailureKind.TERMINAL_REQUIRED, "cannotattachstdintoaTTY", "theinputdeviceisnotaTTY"),
-        rule(FailureKind.DOCKER_UNAVAILABLE, "failedtoconnecttothedockerAPI", "CannotconnecttotheDockerdaemon"),
+        // The last one is what older versions of Docker say on Windows.
+        rule(
+            FailureKind.DOCKER_UNAVAILABLE,
+            "failedtoconnecttothedockerAPI",
+            "CannotconnecttotheDockerdaemon",
+            "errorduringconnect",
+        ),
         FailureKind.CONTAINER_NOT_RUNNING to { text ->
             "Errorresponsefromdaemon" in text && notRunning.any { it in text } ||
                 stoppedComposeService.containsMatchIn(text)

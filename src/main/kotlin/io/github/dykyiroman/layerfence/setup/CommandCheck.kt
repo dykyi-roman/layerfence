@@ -14,7 +14,8 @@ internal object CommandCheck {
         "--publish", "--hostname", "--label", "--memory", "--network", "--entrypoint", "--platform", "--mount",
     )
 
-    private val programs = setOf("deptrac", "deptrac.phar", "deptrac.bat")
+    private val deptracPrograms = setOf("deptrac", "deptrac.phar", "deptrac.bat")
+    private val dockerPrograms = setOf("docker", "docker.exe", "docker-compose", "docker-compose.exe")
 
     fun asksForTerminal(command: String): Boolean = terminalOptions(command).isNotEmpty()
 
@@ -35,7 +36,7 @@ internal object CommandCheck {
         // Before Deptrac, `-c` belongs to Docker or to PHP.
         // Exact names only: a config such as `deptrac.yaml` must not be taken for the program.
         val deptrac = arguments.indexOfLast {
-            it == "analyse" || it == "analyze" || it.substringAfterLast('/').substringAfterLast('\\') in programs
+            it == "analyse" || it == "analyze" || fileName(it) in deptracPrograms
         }
         return arguments.withIndex().any { (index, argument) ->
             argument == "--config-file" || argument.startsWith("--config-file=") ||
@@ -46,7 +47,7 @@ internal object CommandCheck {
     /** The terminal options of `docker … exec` and `docker … run`, each with what should stand in its place. */
     private fun terminalOptions(command: String): List<Pair<Token, String>> {
         val tokens = tokens(command)
-        val docker = tokens.indexOfFirst { it.value.substringAfterLast('/') in setOf("docker", "docker-compose") }
+        val docker = tokens.indexOfFirst { fileName(it.value) in dockerPrograms }
         if (docker < 0) return emptyList()
         var index = docker + 1
         while (index < tokens.size && tokens[index].value != "exec" && tokens[index].value != "run") index++
@@ -70,6 +71,8 @@ internal object CommandCheck {
         }
         return found
     }
+
+    private fun fileName(path: String): String = path.substringAfterLast('/').substringAfterLast('\\')
 
     /** A cluster such as `-itu`, whose last letter takes the next argument. */
     private fun takesNext(cluster: String): Boolean {

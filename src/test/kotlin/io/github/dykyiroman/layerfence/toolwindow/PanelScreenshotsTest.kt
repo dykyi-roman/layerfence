@@ -68,7 +68,7 @@ class PanelScreenshotsTest : PanelTestCase() {
             "src/Domain/Order.php" to 9, "src/Domain/Order.php" to 14, "src/Domain/Invoice.php" to 7,
         )
         val report = layered(*violations)
-        val more = """"$root/src/Application/PlaceOrder.php":{"messages":[""" +
+        val more = """"${escaped("$root/src/Application/PlaceOrder.php")}":{"messages":[""" +
             """{"message":"App\\Application\\PlaceOrder must not depend on App\\Infrastructure\\Payment\\CardTerminal """ +
             """(Application on Infrastructure)","line":13,"type":"error"},""" +
             """{"message":"App\\Application\\PlaceOrder should not depend on App\\Infrastructure\\Mail\\Mailer """ +

@@ -9,6 +9,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
@@ -314,6 +315,16 @@ class LayerFenceViolationInspectionTest : BasePlatformTestCase() {
             Files.deleteIfExists(real.resolve("Linked.php"))
             Files.deleteIfExists(real)
         }
+    }
+
+    /** A folder typed by hand in the settings, on a system that takes any letter case. */
+    fun testPathInAnotherLetterCase() {
+        if (SystemInfo.isFileSystemCaseSensitive) return
+        val file = php("new \\$DB();")
+
+        analyse(violation(file, 3).copy(file = file.path.uppercase()))
+
+        assertEquals(listOf("\\$DB" to 3), marks(file))
     }
 
     fun testNewReportUpdatesTheOpenFile() {

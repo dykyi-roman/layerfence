@@ -1,5 +1,7 @@
 # LayerFence
 
+[![Build](https://github.com/dykyi-roman/layerfence/actions/workflows/build.yml/badge.svg)](https://github.com/dykyi-roman/layerfence/actions/workflows/build.yml)
+
 See [Deptrac](https://github.com/deptrac/deptrac) violations in PhpStorm as soon as the code changes, not after the CI job fails.
 
 <picture>
@@ -17,7 +19,7 @@ See [Deptrac](https://github.com/deptrac/deptrac) violations in PhpStorm as soon
 
 ## Requirements
 
-- PhpStorm 2026.1 or newer
+- PhpStorm 2026.1 or newer on macOS, Windows or Linux
 - Deptrac installed in your project. Tested with 2.0 and 4.7
 
 ## Install
@@ -86,6 +88,7 @@ If the mapping is missing or wrong, **Test** suggests one.
 - When you stop a run, or it takes too long, `docker exec` ends, but Deptrac inside the container finishes on its own.
 - **Inspect Code** shows the violations of the last report and runs nothing itself. Without a report it stays silent, so run the analysis first.
 - Files outside the project get no marks in the editor. Their violations are in the panel.
+- Projects inside WSL have not been tested.
 - There are no quick fixes and no diagram of the layers.
 
 ## Build

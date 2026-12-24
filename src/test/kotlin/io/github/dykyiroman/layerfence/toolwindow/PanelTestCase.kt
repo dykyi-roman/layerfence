@@ -45,7 +45,7 @@ abstract class PanelTestCase : RunnerTestCase() {
             val messages = lines.joinToString(",") { line ->
                 """{"message":"App\\Order must not depend on App\\Db$line (Domain on Infrastructure)","line":$line,"type":"error"}"""
             }
-            """"$root/$path":{"messages":[$messages]}"""
+            """"${escaped(root.resolve(path).toString())}":{"messages":[$messages]}"""
         }
         val summary = """"Violations":${violations.size},"Skipped violations":0,"Uncovered":0,"Allowed":0,""" +
             """"Warnings":0,"Errors":$errors"""

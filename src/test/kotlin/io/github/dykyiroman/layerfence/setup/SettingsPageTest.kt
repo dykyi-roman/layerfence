@@ -17,6 +17,7 @@ import java.nio.file.Files
 import javax.swing.JComponent
 import javax.swing.JLabel
 import javax.swing.text.JTextComponent
+import kotlin.io.path.invariantSeparatorsPathString
 
 class SettingsPageTest : RunnerTestCase() {
     private var configurable: LayerFenceConfigurable? = null
@@ -172,7 +173,7 @@ class SettingsPageTest : RunnerTestCase() {
 
         assertEquals(listOf(PathMapping("/nowhere", "/var/www/html")), page.values().pathMappings)
         links(page.answerPanel).single().doClick()
-        assertEquals(listOf(PathMapping(root.toString(), "/var/www/html")), page.values().pathMappings)
+        assertEquals(listOf(PathMapping(root.invariantSeparatorsPathString, "/var/www/html")), page.values().pathMappings)
         // The test runs again by itself.
         waitFor("the new answer") { page.testButton.isEnabled }
 
@@ -180,7 +181,7 @@ class SettingsPageTest : RunnerTestCase() {
     }
 
     fun testCancelStopsTheTestRun() {
-        fakeDeptrac("echo \$\$ > child.pid; exec sleep 30")
+        fakeDeptrac(hanging())
         open()
         page.testButton.doClick()
         waitFor("Deptrac to start") { pid() != null }
@@ -230,7 +231,7 @@ class SettingsPageTest : RunnerTestCase() {
     }
 
     fun testClosingThePageStopsTheTestRun() {
-        fakeDeptrac("echo \$\$ > child.pid; exec sleep 30")
+        fakeDeptrac(hanging())
         open()
         page.testButton.doClick()
         waitFor("Deptrac to start") { pid() != null }

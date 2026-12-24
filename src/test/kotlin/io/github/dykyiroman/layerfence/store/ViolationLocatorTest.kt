@@ -72,7 +72,7 @@ class ViolationLocatorTest {
         val located = locate(violation("/app/Gone.php", 1)).single()
 
         assertFalse(located.fileFound)
-        assertEquals(folder.root.resolve("Gone.php").path, located.localPath)
+        assertEquals(folder.root.resolve("Gone.php").invariantSeparatorsPath, located.localPath)
     }
 
     @Test
@@ -92,8 +92,8 @@ class ViolationLocatorTest {
 
         assertEquals(
             listOf(
-                UnreadFile(unread, folder.root.resolve("A.php").path, true),
-                UnreadFile(gone, folder.root.resolve("Gone.php").path, false),
+                UnreadFile(unread, folder.root.resolve("A.php").invariantSeparatorsPath, true),
+                UnreadFile(gone, folder.root.resolve("Gone.php").invariantSeparatorsPath, false),
             ),
             files,
         )

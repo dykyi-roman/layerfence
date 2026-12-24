@@ -6,6 +6,7 @@ import com.intellij.notification.Notifications
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.testFramework.HeavyPlatformTestCase
 import com.intellij.testFramework.PlatformTestUtil
@@ -87,6 +88,24 @@ abstract class RunnerTestCase : HeavyPlatformTestCase() {
     protected fun pid(): Long? =
         root.resolve("child.pid").takeIf(Files::exists)?.let { Files.readString(it).trim().toLongOrNull() }
 
+    /**
+     * A script that hangs and leaves its process number for [pid]. With [child] it is the number of a second process
+     * that keeps no pipe of the first one, so that only killing the whole tree gets rid of it.
+     */
+    protected fun hanging(child: Boolean = false): String {
+        val number = if (child) "\$!" else "\$\$"
+        val start = when {
+            !SystemInfo.isWindows -> "echo $number > child.tmp"
+            // The shell of Git for Windows has numbers of its own, and that of a new process changes when it starts.
+            child -> "until grep -qi ping /proc/$number/exename; do :; done; cat /proc/$number/winpid > child.tmp"
+            else -> "cat /proc/$number/winpid > child.tmp"
+        }
+        val save = "$start; mv child.tmp child.pid"
+        // There only a program of Windows itself stays in the tree of processes, so not `sleep`.
+        val program = if (SystemInfo.isWindows) "ping -n 30 127.0.0.1" else "sleep 30"
+        return if (child) "$program > /dev/null 2>&1 &\n$save\nwait" else "$save; exec $program"
+    }
+
     protected fun write(name: String, content: String): Path {
         val file = root.resolve(name)
         Files.createDirectories(file.parent)
@@ -107,11 +126,14 @@ abstract class RunnerTestCase : HeavyPlatformTestCase() {
 
     protected fun report(vararg violations: Pair<String, Int>): String {
         val files = violations.joinToString(",") { (path, line) ->
-            """"$path":{"messages":[{"message":"A must not depend on B (X on Y)","line":$line,"type":"error"}]}"""
+            """"${escaped(path)}":{"messages":[{"message":"A must not depend on B (X on Y)","line":$line,"type":"error"}]}"""
         }
         val summary = """"Violations":${violations.size},"Skipped violations":0,"Uncovered":0,"Allowed":0,"Warnings":0,"Errors":0"""
         return """{"Report":{$summary},"files":{$files}}"""
     }
+
+    /** For JSON: on Windows Deptrac prints paths with backslashes. */
+    protected fun escaped(path: String) = path.replace("\\", "\\\\")
 
     private companion object {
         const val TRUST_PROPERTY = "idea.trust.headless.disabled"

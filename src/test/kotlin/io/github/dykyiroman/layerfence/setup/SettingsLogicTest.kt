@@ -20,6 +20,7 @@ import java.io.IOException
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.io.path.invariantSeparatorsPathString
 
 class SettingsLogicTest {
     @get:Rule
@@ -33,7 +34,7 @@ class SettingsLogicTest {
         Files.writeString(file, "")
     }
 
-    private fun relative(paths: List<Path>) = paths.map { root.relativize(it).toString() }
+    private fun relative(paths: List<Path>) = paths.map { root.relativize(it).invariantSeparatorsPathString }
 
     @Test
     fun `scan finds configs and installations, but not in vendor, node_modules, hidden or too deep folders`() {
@@ -79,7 +80,7 @@ class SettingsLogicTest {
             listOf(root),
         )
 
-        assertEquals(PathMapping(root.toString(), "/var/www/html/shop"), suggested)
+        assertEquals(PathMapping(root.invariantSeparatorsPathString, "/var/www/html/shop"), suggested)
     }
 
     @Test
@@ -91,7 +92,7 @@ class SettingsLogicTest {
             listOf(root, root.resolve("code")),
         )
 
-        assertEquals(PathMapping(root.resolve("code").toString(), "/app"), suggested)
+        assertEquals(PathMapping(root.resolve("code").invariantSeparatorsPathString, "/app"), suggested)
     }
 
     @Test
@@ -104,7 +105,7 @@ class SettingsLogicTest {
             listOf(root),
         )
 
-        assertEquals(PathMapping(root.toString(), "/var/www/app"), suggested)
+        assertEquals(PathMapping(root.invariantSeparatorsPathString, "/var/www/app"), suggested)
     }
 
     @Test
@@ -142,7 +143,7 @@ class SettingsLogicTest {
         val unmapped = PathCheck.of(report("/app/src/A.php"), emptyList(), root, listOf(root))
 
         assertEquals(PathCheck(2, 1), mapped)
-        assertEquals(PathCheck(1, 0, PathMapping(root.toString(), "/app")), unmapped)
+        assertEquals(PathCheck(1, 0, PathMapping(root.invariantSeparatorsPathString, "/app")), unmapped)
     }
 
     private fun answer(result: RunResult, paths: PathCheck? = null) = TestAnswer.of(result, paths)
@@ -256,6 +257,8 @@ class SettingsLogicTest {
             "/usr/local/bin/docker compose -f dev.yml exec -it php deptrac" to
                 "/usr/local/bin/docker compose -f dev.yml exec php deptrac",
             "docker-compose run --tty=true php deptrac" to "docker-compose run php deptrac",
+            "\"C:\\Program Files\\Docker\\docker.exe\" exec -it my-php deptrac" to
+                "\"C:\\Program Files\\Docker\\docker.exe\" exec my-php deptrac",
         )
 
         for ((typed, expected) in cases) {
@@ -322,7 +325,7 @@ class SettingsLogicTest {
 
         val check = PathCheck.of(report, listOf(PathMapping(root.toString(), "/app")), root, listOf(root))
 
-        assertEquals(PathCheck(100, 40, PathMapping(root.toString(), "/srv/shared")), check)
+        assertEquals(PathCheck(100, 40, PathMapping(root.invariantSeparatorsPathString, "/srv/shared")), check)
     }
 
     @Test

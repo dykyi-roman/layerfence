@@ -5,6 +5,7 @@ import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.util.SystemInfo
 import com.intellij.testFramework.PlatformTestUtil
 import io.github.dykyiroman.layerfence.runner.DeptracExecution
 import io.github.dykyiroman.layerfence.runner.FailedConfig
@@ -23,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
 import java.time.Instant
+import kotlin.io.path.invariantSeparatorsPathString
 
 class DeptracRunServiceTest : RunnerTestCase() {
     /** Prints the report of the config it is given; a config without one fails. */
@@ -79,7 +81,7 @@ class DeptracRunServiceTest : RunnerTestCase() {
         assertEquals(3, snapshot.report!!.summary.violations)
         assertEquals(emptyList<FailedConfig>(), snapshot.failedConfigs)
         val (first, second) = snapshot.violations
-        assertEquals(root.resolve("src/A.php").toString(), first.localPath)
+        assertEquals(root.resolve("src/A.php").invariantSeparatorsPathString, first.localPath)
         assertEquals("new B();", first.lineText)
         assertTrue(first.fileFound)
         assertFalse(second.fileFound)
@@ -288,7 +290,7 @@ class DeptracRunServiceTest : RunnerTestCase() {
     }
 
     fun testClosingTheProjectStopsDeptrac() {
-        fakeDeptrac("echo \$\$ > child.pid; exec sleep 30")
+        fakeDeptrac(hanging())
         val folder = createTempDir("other").toPath()
         TrustedProjects.setProjectTrusted(folder, true)
         val other = PlatformTestUtil.loadAndOpenProject(folder, testRootDisposable)
@@ -318,13 +320,17 @@ class DeptracRunServiceTest : RunnerTestCase() {
     }
 
     fun testAProgramGivenRelativeToTheWorkingDirectory() {
-        val script = write("app/bin/fake-deptrac", "#!/bin/sh\necho '${report()}'\n")
-        assertTrue(script.toFile().setExecutable(true))
-        settings.command = "bin/fake-deptrac"
+        write("app/report.json", report())
+        assertTrue(write("app/bin/deptrac", "#!/bin/sh\ncat report.json").toFile().setExecutable(true))
+        // Windows cannot start the script itself, so Composer puts a second file next to it.
+        if (SystemInfo.isWindows) write("app/bin/deptrac.bat", "@type report.json")
         settings.workingDirectory = "app"
 
-        runManually()
+        for (command in listOf("bin/deptrac", "bin/deptrac.bat").filter { exists("app/$it") }) {
+            settings.command = command
+            runManually()
 
-        assertEquals(ReportStatus.SUCCEEDED, snapshot.status)
+            assertEquals("$command: ${snapshot.failure}", ReportStatus.SUCCEEDED, snapshot.status)
+        }
     }
 }

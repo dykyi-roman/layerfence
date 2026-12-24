@@ -321,7 +321,7 @@ class ViolationsPanelTest : PanelTestCase() {
     }
 
     fun testAMissingFileOffersNoNavigation() {
-        deptracPrints(layered(order to 3).replace(order, "src/Domain/Gone.php"))
+        deptracPrints(layered(order to 3).replace("Order.php", "Gone.php"))
         panel
         runManually()
         waitForState("the list") { it.nodes.isNotEmpty() }

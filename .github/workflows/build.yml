@@ -25,7 +25,7 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      # Two copies of PhpStorm need more room than a fresh runner has.
+      # Two copies of PhpStorm need more room than a fresh machine has.
       - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
 
       # Downloads PhpStorm 2026.1 to build against and 2026.3.2 to check compatibility with.
@@ -45,4 +45,29 @@ jobs:
         if: failure()
         with:
           name: reports
+          path: build/reports/
+
+  windows:
+    name: Test on Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - run: ./gradlew test --console=plain
+
+      - run: src/test/real-deptrac.sh 4.7
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: reports-windows
           path: build/reports/
