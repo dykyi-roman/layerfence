@@ -1,13 +1,17 @@
 package io.github.dykyiroman.layerfence.analysis
 
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.testFramework.PlatformTestUtil
 import io.github.dykyiroman.layerfence.runner.DeptracExecution
 import io.github.dykyiroman.layerfence.runner.FailedConfig
 import io.github.dykyiroman.layerfence.runner.FailureKind
 import io.github.dykyiroman.layerfence.runner.RunResult
 import io.github.dykyiroman.layerfence.runner.RunSettings
+import io.github.dykyiroman.layerfence.settings.LayerFenceSettings
 import io.github.dykyiroman.layerfence.settings.PathMapping
 import io.github.dykyiroman.layerfence.store.ReportListener
 import io.github.dykyiroman.layerfence.store.ReportSnapshot
@@ -281,6 +285,26 @@ class DeptracRunServiceTest : RunnerTestCase() {
         waitUntilIdle()
 
         assertEquals(ReportStatus.SUCCEEDED, snapshot.status)
+    }
+
+    fun testClosingTheProjectStopsDeptrac() {
+        fakeDeptrac("echo \$\$ > child.pid; exec sleep 30")
+        val folder = createTempDir("other").toPath()
+        TrustedProjects.setProjectTrusted(folder, true)
+        val other = PlatformTestUtil.loadAndOpenProject(folder, testRootDisposable)
+        LayerFenceSettings.getInstance(other).also {
+            it.command = settings.command
+            it.workingDirectory = root.toString()
+        }
+        other.service<DeptracRunService>().requestRun(RunReason.MANUAL)
+        waitFor("Deptrac to start") { pid() != null }
+        val deptrac = ProcessHandle.of(pid()!!).get()
+        assertTrue(deptrac.isAlive)
+
+        PlatformTestUtil.forceCloseProjectWithoutSaving(other)
+
+        assertTrue(other.isDisposed)
+        waitFor("Deptrac to stop") { !deptrac.isAlive }
     }
 
     fun testAWorkingDirectoryThatIsNoPathAtAll() {

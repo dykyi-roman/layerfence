@@ -90,7 +90,7 @@ intellijPlatform {
             if (localVerifyIde.isPresent) {
                 local(file(localVerifyIde.get()))
             } else {
-                create(IntelliJPlatformType.PhpStorm, "2026.3")
+                create(IntelliJPlatformType.PhpStorm, "2026.3.2")
             }
         }
     }

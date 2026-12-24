@@ -28,7 +28,7 @@ jobs:
       # Two copies of PhpStorm need more room than a fresh runner has.
       - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
 
-      # Downloads PhpStorm 2026.1 to build against and 2026.3 to check compatibility with.
+      # Downloads PhpStorm 2026.1 to build against and 2026.3.2 to check compatibility with.
       - run: ./gradlew test buildPlugin verifyPlugin --console=plain
 
       # The whole way with a real Deptrac on this machine, from the settings to the marks in the code.

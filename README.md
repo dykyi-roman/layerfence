@@ -2,11 +2,18 @@
 
 See [Deptrac](https://github.com/deptrac/deptrac) violations in PhpStorm as soon as the code changes, not after the CI job fails.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-dark.png">
+  <img src="docs/images/editor-light.png" alt="In the Domain layer the class name CardTerminal is marked, and the tooltip says: Domain must not depend on Infrastructure. The panel below lists three violations grouped by layers">
+</picture>
+
 - Marks the class name that breaks a layer rule and says which layer must not depend on which
 - Lists all violations of the project in one panel, grouped by layers, with navigation to the code
 - Runs when PHP files change, in PhpStorm or in another program, or when you ask for it
 - Works with a local Deptrac and with one in a Docker container
 - Supports several Deptrac config files in one project
+
+![A line that breaks a rule is typed and saved, and the check starts by itself. Then git changes another file, and the panel shows the second violation. A double click opens its line. After both changes are undone, the panel says: No violations](docs/images/demo.gif)
 
 ## Requirements
 
@@ -21,6 +28,11 @@ See [Deptrac](https://github.com/deptrac/deptrac) violations in PhpStorm as soon
 ## Set up
 
 Open **Settings | PHP | Quality Tools | LayerFence**, fill in the command and press **Test**. The answer says what works and what does not.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
+  <img src="docs/images/settings-light.png" width="720" alt="The settings page with a command for a Docker container, one config file, one path mapping, and the answer: Deptrac works">
+</picture>
 
 ### Deptrac on this computer
 
