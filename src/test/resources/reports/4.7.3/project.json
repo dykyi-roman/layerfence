@@ -1,0 +1,62 @@
+{
+    "Report": {
+        "Violations": 9,
+        "Skipped violations": 0,
+        "Uncovered": 0,
+        "Allowed": 0,
+        "Warnings": 0,
+        "Errors": 0
+    },
+    "files": {
+        "\/app\/cases\/project\/src\/Domain\/Report.php": {
+            "messages": [
+                {
+                    "message": "App\\Domain\\Report must not depend on App\\Infrastructure\\StockGateway (Domain on Infrastructure)",
+                    "line": 20,
+                    "type": "error"
+                },
+                {
+                    "message": "App\\Domain\\Report must not depend on App\\Infrastructure\\StockGateway (Domain on Infrastructure)",
+                    "line": 23,
+                    "type": "error"
+                },
+                {
+                    "message": "App\\Domain\\Report must not depend on App\\Infrastructure\\StockGateway (Domain on Infrastructure)",
+                    "line": 36,
+                    "type": "error"
+                },
+                {
+                    "message": "App\\Domain\\Report must not depend on App\\Infrastructure\\StockGateway (Domain on Infrastructure)",
+                    "line": 31,
+                    "type": "error"
+                },
+                {
+                    "message": "App\\Domain\\Report must not depend on App\\Infrastructure\\StockGateway (Domain on Infrastructure)",
+                    "line": 31,
+                    "type": "error"
+                },
+                {
+                    "message": "App\\Domain\\Report must not depend on App\\Infrastructure\\StockGateway (Domain on Infrastructure)",
+                    "line": 43,
+                    "type": "error"
+                },
+                {
+                    "message": "App\\Domain\\Report must not depend on App\\Infrastructure\\StockGateway (Domain on Infrastructure)",
+                    "line": 41,
+                    "type": "error"
+                },
+                {
+                    "message": "App\\Domain\\Report must not depend on App\\Infrastructure\\StockGateway (Domain on Infrastructure)",
+                    "line": 13,
+                    "type": "error"
+                },
+                {
+                    "message": "App\\Domain\\Report must not depend on App\\Infrastructure\\StockGateway (Domain on Infrastructure)",
+                    "line": 13,
+                    "type": "error"
+                }
+            ],
+            "violations": 9
+        }
+    }
+}

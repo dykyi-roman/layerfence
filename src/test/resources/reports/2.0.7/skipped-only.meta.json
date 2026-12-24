@@ -1,0 +1,19 @@
+{
+    "deptrac": "2.0.7",
+    "case": "skipped-only",
+    "command": [
+        "php",
+        "vendor/bin/deptrac",
+        "analyse",
+        "--config-file=deptrac.skipped-only.yaml",
+        "--formatter=json",
+        "--no-progress",
+        "--no-cache",
+        "--report-skipped"
+    ],
+    "cwd": "/app",
+    "exitCode": 0,
+    "stdoutFile": "skipped-only.json",
+    "stdoutIsJson": true,
+    "stderr": ""
+}

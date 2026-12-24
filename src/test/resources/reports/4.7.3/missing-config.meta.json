@@ -1,0 +1,18 @@
+{
+    "deptrac": "4.7.3",
+    "case": "missing-config",
+    "command": [
+        "php",
+        "vendor/bin/deptrac",
+        "analyse",
+        "--config-file=deptrac.absent.yaml",
+        "--formatter=json",
+        "--no-progress",
+        "--no-cache"
+    ],
+    "cwd": "/app",
+    "exitCode": 1,
+    "stdoutFile": "missing-config.stdout.txt",
+    "stdoutIsJson": false,
+    "stderr": "\nIn CannotLoadConfiguration.php line 14:\n                                                                               \n  Could not load deptrac.absent.yaml. Reason: The file \"deptrac.absent.yaml\"   \n  does not exist (in: \"/app\").                                                 \n                                                                               \n\n"
+}

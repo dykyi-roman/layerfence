@@ -1,0 +1,27 @@
+{
+    "Report": {
+        "Violations": 2,
+        "Skipped violations": 0,
+        "Uncovered": 0,
+        "Allowed": 0,
+        "Warnings": 0,
+        "Errors": 0
+    },
+    "files": {
+        "\/app\/cases\/two-in-one-line\/Domain\/Checkout.php": {
+            "messages": [
+                {
+                    "message": "App\\Domain\\Checkout must not depend on App\\Infrastructure\\StockGateway (Domain on Infrastructure)",
+                    "line": 9,
+                    "type": "error"
+                },
+                {
+                    "message": "App\\Domain\\Checkout must not depend on App\\Infrastructure\\CardTerminal (Domain on Infrastructure)",
+                    "line": 9,
+                    "type": "error"
+                }
+            ],
+            "violations": 2
+        }
+    }
+}

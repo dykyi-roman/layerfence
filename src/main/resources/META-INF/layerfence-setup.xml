@@ -1,0 +1,19 @@
+<idea-plugin>
+    <extensions defaultExtensionNs="com.intellij">
+        <projectConfigurable parentId="settings.php.quality.tools"
+                             id="io.github.dykyi-roman.layerfence.settings"
+                             instance="io.github.dykyiroman.layerfence.setup.LayerFenceConfigurable"
+                             displayName="LayerFence"
+                             nonDefaultProject="true"/>
+        <notificationGroup id="LayerFence"
+                           displayType="BALLOON"
+                           bundle="messages.LayerFenceBundle"
+                           key="notification.group.layerfence"/>
+        <postStartupActivity implementation="io.github.dykyiroman.layerfence.setup.FirstRunOffer"/>
+    </extensions>
+
+    <projectListeners>
+        <listener class="io.github.dykyiroman.layerfence.setup.FailureNotifier"
+                  topic="io.github.dykyiroman.layerfence.analysis.RunFailureListener"/>
+    </projectListeners>
+</idea-plugin>

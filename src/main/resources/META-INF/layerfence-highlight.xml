@@ -1,0 +1,18 @@
+<idea-plugin>
+    <extensions defaultExtensionNs="com.intellij">
+        <localInspection language="PHP"
+                         shortName="LayerFenceViolation"
+                         bundle="messages.LayerFenceBundle"
+                         key="inspection.violation.name"
+                         groupPath="PHP"
+                         groupName="Quality tools"
+                         enabledByDefault="true"
+                         level="WARNING"
+                         implementationClass="io.github.dykyiroman.layerfence.highlight.LayerFenceViolationInspection"/>
+    </extensions>
+
+    <projectListeners>
+        <listener class="io.github.dykyiroman.layerfence.highlight.HighlightRefresher"
+                  topic="io.github.dykyiroman.layerfence.store.ReportListener"/>
+    </projectListeners>
+</idea-plugin>

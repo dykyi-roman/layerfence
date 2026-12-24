@@ -1,0 +1,48 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Test, build and verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Two copies of PhpStorm need more room than a fresh runner has.
+      - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      # Downloads PhpStorm 2026.1 to build against and 2026.3 to check compatibility with.
+      - run: ./gradlew test buildPlugin verifyPlugin --console=plain
+
+      # The whole way with a real Deptrac on this machine, from the settings to the marks in the code.
+      - run: src/test/real-deptrac.sh 2.0
+      - run: src/test/real-deptrac.sh 4.7
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: LayerFence
+          path: build/distributions/*.zip
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: reports
+          path: build/reports/

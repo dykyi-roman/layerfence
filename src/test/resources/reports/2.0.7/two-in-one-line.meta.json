@@ -1,0 +1,18 @@
+{
+    "deptrac": "2.0.7",
+    "case": "two-in-one-line",
+    "command": [
+        "php",
+        "vendor/bin/deptrac",
+        "analyse",
+        "--config-file=deptrac.two-in-one-line.yaml",
+        "--formatter=json",
+        "--no-progress",
+        "--no-cache"
+    ],
+    "cwd": "/app",
+    "exitCode": 1,
+    "stdoutFile": "two-in-one-line.json",
+    "stdoutIsJson": true,
+    "stderr": ""
+}

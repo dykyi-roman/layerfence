@@ -1,0 +1,19 @@
+{
+    "deptrac": "4.7.3",
+    "case": "uncovered",
+    "command": [
+        "php",
+        "vendor/bin/deptrac",
+        "analyse",
+        "--config-file=deptrac.uncovered.yaml",
+        "--formatter=json",
+        "--no-progress",
+        "--no-cache",
+        "--report-uncovered"
+    ],
+    "cwd": "/app",
+    "exitCode": 0,
+    "stdoutFile": "uncovered.json",
+    "stdoutIsJson": true,
+    "stderr": ""
+}

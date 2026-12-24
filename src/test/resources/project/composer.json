@@ -1,0 +1,14 @@
+{
+    "name": "layerfence/test-project",
+    "description": "A small project that breaks its own layer rules in every place where Deptrac looks.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "src/"
+        }
+    }
+}

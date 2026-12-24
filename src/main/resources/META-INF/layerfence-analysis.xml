@@ -1,0 +1,6 @@
+<idea-plugin>
+    <projectListeners>
+        <listener class="io.github.dykyiroman.layerfence.analysis.FileChangeListener"
+                  topic="com.intellij.openapi.vfs.newvfs.BulkFileListener"/>
+    </projectListeners>
+</idea-plugin>

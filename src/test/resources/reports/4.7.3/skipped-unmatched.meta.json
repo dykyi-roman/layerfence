@@ -1,0 +1,19 @@
+{
+    "deptrac": "4.7.3",
+    "case": "skipped-unmatched",
+    "command": [
+        "php",
+        "vendor/bin/deptrac",
+        "analyse",
+        "--config-file=deptrac.skipped-unmatched.yaml",
+        "--formatter=json",
+        "--no-progress",
+        "--no-cache",
+        "--report-skipped"
+    ],
+    "cwd": "/app",
+    "exitCode": 1,
+    "stdoutFile": "skipped-unmatched.json",
+    "stdoutIsJson": true,
+    "stderr": ""
+}

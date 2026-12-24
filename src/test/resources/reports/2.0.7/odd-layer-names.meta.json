@@ -1,0 +1,18 @@
+{
+    "deptrac": "2.0.7",
+    "case": "odd-layer-names",
+    "command": [
+        "php",
+        "vendor/bin/deptrac",
+        "analyse",
+        "--config-file=deptrac.odd-names.yaml",
+        "--formatter=json",
+        "--no-progress",
+        "--no-cache"
+    ],
+    "cwd": "/app",
+    "exitCode": 1,
+    "stdoutFile": "odd-layer-names.json",
+    "stdoutIsJson": true,
+    "stderr": ""
+}

@@ -1,0 +1,26 @@
+<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude">
+    <id>io.github.dykyi-roman.layerfence</id>
+    <name>LayerFence</name>
+    <vendor url="https://github.com/dykyi-roman">Roman Dykyi</vendor>
+    <description><![CDATA[
+        <p>See Deptrac violations as soon as the code changes, not after the CI job fails.</p>
+        <ul>
+            <li>Marks the class name that breaks a layer rule and says which layer must not depend on which</li>
+            <li>Lists all violations of the project in one panel, grouped by layers, with navigation to the code</li>
+            <li>Runs when PHP files change, in PhpStorm or in another program, or when you ask for it</li>
+            <li>Works with a local Deptrac and with one in a Docker container</li>
+            <li>Supports several Deptrac config files in one project</li>
+        </ul>
+        <p>To start, open <b>Settings | PHP | Quality Tools | LayerFence</b>, enter the command that runs Deptrac and
+        press <b>Test</b>. Deptrac itself has to be installed in your project.</p>
+        <p>LayerFence collects no data. It is an independent project and is not affiliated with Deptrac or JetBrains.</p>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.jetbrains.php</depends>
+
+    <xi:include href="/META-INF/layerfence-analysis.xml" xpointer="xpointer(/idea-plugin/*)"/>
+    <xi:include href="/META-INF/layerfence-highlight.xml" xpointer="xpointer(/idea-plugin/*)"/>
+    <xi:include href="/META-INF/layerfence-toolwindow.xml" xpointer="xpointer(/idea-plugin/*)"/>
+    <xi:include href="/META-INF/layerfence-setup.xml" xpointer="xpointer(/idea-plugin/*)"/>
+</idea-plugin>

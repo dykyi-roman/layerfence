@@ -1,0 +1,18 @@
+{
+    "deptrac": "2.0.7",
+    "case": "cwd-subfolder",
+    "command": [
+        "php",
+        "../vendor/bin/deptrac",
+        "analyse",
+        "--config-file=../deptrac.yaml",
+        "--formatter=json",
+        "--no-progress",
+        "--no-cache"
+    ],
+    "cwd": "/app/src",
+    "exitCode": 1,
+    "stdoutFile": "cwd-subfolder.json",
+    "stdoutIsJson": true,
+    "stderr": ""
+}

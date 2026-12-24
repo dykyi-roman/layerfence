@@ -1,0 +1,18 @@
+{
+    "deptrac": "2.0.7",
+    "case": "project",
+    "command": [
+        "php",
+        "vendor/bin/deptrac",
+        "analyse",
+        "--config-file=cases/project/deptrac.yaml",
+        "--formatter=json",
+        "--no-progress",
+        "--no-cache"
+    ],
+    "cwd": "/app",
+    "exitCode": 1,
+    "stdoutFile": "project.json",
+    "stdoutIsJson": true,
+    "stderr": ""
+}

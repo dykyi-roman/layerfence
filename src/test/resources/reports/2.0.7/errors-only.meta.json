@@ -1,0 +1,18 @@
+{
+    "deptrac": "2.0.7",
+    "case": "errors-only",
+    "command": [
+        "php",
+        "vendor/bin/deptrac",
+        "analyse",
+        "--config-file=deptrac.errors-only.yaml",
+        "--formatter=json",
+        "--no-progress",
+        "--no-cache"
+    ],
+    "cwd": "/app",
+    "exitCode": 1,
+    "stdoutFile": "errors-only.json",
+    "stdoutIsJson": true,
+    "stderr": ""
+}

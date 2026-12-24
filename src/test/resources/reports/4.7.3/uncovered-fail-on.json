@@ -1,0 +1,22 @@
+{
+    "Report": {
+        "Violations": 0,
+        "Skipped violations": 0,
+        "Uncovered": 1,
+        "Allowed": 0,
+        "Warnings": 0,
+        "Errors": 0
+    },
+    "files": {
+        "\/app\/cases\/uncovered\/Application\/ShipOrder.php": {
+            "messages": [
+                {
+                    "message": "App\\Application\\ShipOrder has uncovered dependency on App\\Shared\\Clock (Application)",
+                    "line": 11,
+                    "type": "warning"
+                }
+            ],
+            "violations": 1
+        }
+    }
+}

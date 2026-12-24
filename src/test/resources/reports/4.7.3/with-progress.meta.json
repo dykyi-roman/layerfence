@@ -1,0 +1,17 @@
+{
+    "deptrac": "4.7.3",
+    "case": "with-progress",
+    "command": [
+        "php",
+        "vendor/bin/deptrac",
+        "analyse",
+        "--config-file=deptrac.yaml",
+        "--formatter=json",
+        "--no-cache"
+    ],
+    "cwd": "/app",
+    "exitCode": 1,
+    "stdoutFile": "with-progress.json",
+    "stdoutIsJson": true,
+    "stderr": null
+}

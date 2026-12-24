@@ -1,0 +1,18 @@
+{
+    "deptrac": "4.7.3",
+    "case": "violations",
+    "command": [
+        "php",
+        "vendor/bin/deptrac",
+        "analyse",
+        "--config-file=deptrac.yaml",
+        "--formatter=json",
+        "--no-progress",
+        "--no-cache"
+    ],
+    "cwd": "/app",
+    "exitCode": 1,
+    "stdoutFile": "violations.json",
+    "stdoutIsJson": true,
+    "stderr": ""
+}

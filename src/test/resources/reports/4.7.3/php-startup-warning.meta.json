@@ -1,0 +1,20 @@
+{
+    "deptrac": "4.7.3",
+    "case": "php-startup-warning",
+    "command": [
+        "php",
+        "-d",
+        "extension=absent_extension",
+        "vendor/bin/deptrac",
+        "analyse",
+        "--config-file=deptrac.yaml",
+        "--formatter=json",
+        "--no-progress",
+        "--no-cache"
+    ],
+    "cwd": "/app",
+    "exitCode": 1,
+    "stdoutFile": "php-startup-warning.stdout.txt",
+    "stdoutIsJson": false,
+    "stderr": ""
+}

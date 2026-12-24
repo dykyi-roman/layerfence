@@ -1,0 +1,306 @@
+package io.github.dykyiroman.layerfence.analysis
+
+import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.vfs.LocalFileSystem
+import io.github.dykyiroman.layerfence.runner.DeptracExecution
+import io.github.dykyiroman.layerfence.runner.FailedConfig
+import io.github.dykyiroman.layerfence.runner.FailureKind
+import io.github.dykyiroman.layerfence.runner.RunResult
+import io.github.dykyiroman.layerfence.runner.RunSettings
+import io.github.dykyiroman.layerfence.settings.PathMapping
+import io.github.dykyiroman.layerfence.store.ReportListener
+import io.github.dykyiroman.layerfence.store.ReportSnapshot
+import io.github.dykyiroman.layerfence.store.ReportStatus
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import java.nio.file.Files
+import java.time.Instant
+
+class DeptracRunServiceTest : RunnerTestCase() {
+    /** Prints the report of the config it is given; a config without one fails. */
+    private fun perConfig() = fakeDeptrac(
+        "for a in \"\$@\"; do case \"\$a\" in --config-file=*) c=\${a#--config-file=};; esac; done\n" +
+            "if [ -f \"\$c.json\" ]; then cat \"\$c.json\"; exit 1; fi\n" +
+            "echo \"Could not load \$c. Reason: The file does not exist\" >&2; exit 1",
+    )
+
+    private val waitForRelease = "i=0; while [ ! -f release ] && [ \$i -lt 200 ]; do sleep 0.05; i=\$((i+1)); done"
+
+    fun testNotConfigured() {
+        settings.command = "  "
+
+        runManually()
+
+        assertEquals(FailureKind.NOT_CONFIGURED, service.blockedBy())
+        assertEquals(FailureKind.NOT_CONFIGURED, snapshot.failure?.kind)
+        assertEquals(1, notifications.size)
+    }
+
+    fun testCommandNotFound() {
+        settings.command = "no-such-program-layerfence"
+
+        runManually()
+
+        assertEquals(ReportStatus.FAILED, snapshot.status)
+        assertEquals(FailureKind.COMMAND_NOT_FOUND, snapshot.failure?.kind)
+        assertEquals(FailureKind.COMMAND_NOT_FOUND.title, notifications.single().title)
+    }
+
+    fun testMissingWorkingDirectory() {
+        fakeDeptrac("echo '${report()}'")
+        settings.workingDirectory = "no-such-folder"
+
+        runManually()
+
+        assertEquals(FailureKind.WORKING_DIRECTORY_MISSING, snapshot.failure?.kind)
+        assertEquals(0, runCount())
+    }
+
+    fun testTwoConfigsGiveOneReport() {
+        perConfig()
+        write("one.json", report("/app/src/A.php" to 2))
+        write("two.json", report("/app/src/A.php" to 2, "/app/src/B.php" to 1))
+        settings.configFiles = listOf("one", "two")
+        settings.pathMappings = listOf(PathMapping(root.toString(), "/app"))
+        write("src/A.php", "<?php\nnew B();\n")
+
+        runManually()
+
+        assertEquals(2, runCount())
+        assertEquals(ReportStatus.SUCCEEDED, snapshot.status)
+        assertEquals(3, snapshot.report!!.summary.violations)
+        assertEquals(emptyList<FailedConfig>(), snapshot.failedConfigs)
+        val (first, second) = snapshot.violations
+        assertEquals(root.resolve("src/A.php").toString(), first.localPath)
+        assertEquals("new B();", first.lineText)
+        assertTrue(first.fileFound)
+        assertFalse(second.fileFound)
+        assertNull(second.lineText)
+    }
+
+    fun testOneOfTwoConfigsFails() {
+        perConfig()
+        write("one.json", report("/app/A.php" to 1))
+        settings.configFiles = listOf("one", "absent")
+
+        runManually()
+
+        assertEquals(ReportStatus.SUCCEEDED, snapshot.status)
+        assertEquals(1, snapshot.violations.size)
+        val failed = snapshot.failedConfigs.single()
+        assertEquals("absent", failed.config)
+        assertEquals(FailureKind.CONFIG_NOT_FOUND, failed.kind)
+        assertEquals(1, notifications.size)
+    }
+
+    fun testAFailureAfterSavingKeepsTheLastReportSilently() {
+        fakeDeptrac("echo '${report("/app/A.php" to 1)}'")
+        runManually()
+        fakeDeptrac("echo boom >&2; exit 1")
+
+        saveInIde("src/A.php")
+        waitUntilIdle()
+
+        assertEquals(ReportStatus.FAILED, snapshot.status)
+        assertEquals("boom", snapshot.failure?.details)
+        assertEquals(1, snapshot.violations.size)
+        assertEquals(emptyList<Any>(), notifications)
+    }
+
+    fun testAFileChangedDuringTheRunHasNoLineText() {
+        write("src/A.php", "<?php\nnew B();\n")
+        fakeDeptrac("echo '// more' >> src/A.php\necho '${report("src/A.php" to 2)}'")
+
+        runManually()
+
+        val violation = snapshot.violations.single()
+        assertTrue(violation.fileFound)
+        assertNull(violation.lineText)
+    }
+
+    fun testFiveSavesInARowGiveOneRun() {
+        fakeDeptrac("echo '${report()}'")
+
+        repeat(5) { saveInIde("src/A.php") }
+        waitUntilIdle()
+
+        assertEquals(1, runCount())
+        assertEquals(ReportStatus.SUCCEEDED, snapshot.status)
+    }
+
+    fun testASaveBeforeTheRunGivesNoSecondRun() {
+        fakeDeptrac("echo '${report()}'")
+
+        saveInIde("src/A.php")
+        runManually()
+
+        assertEquals(1, runCount())
+    }
+
+    fun testRequestsDuringARunLeaveExactlyOneRepeat() {
+        fakeDeptrac("$waitForRelease\necho '${report()}'")
+        service.requestRun(RunReason.MANUAL)
+        waitFor("the first run") { runCount() == 1 }
+
+        repeat(3) { service.requestRun(RunReason.MANUAL) }
+        saveInIde("src/A.php")
+        write("release", "")
+        waitUntilIdle()
+
+        assertEquals(2, runCount())
+    }
+
+    fun testASaveDuringARunGivesARepeat() {
+        fakeDeptrac("$waitForRelease\necho '${report()}'")
+        service.requestRun(RunReason.MANUAL)
+        waitFor("the first run") { runCount() == 1 }
+
+        saveInIde("deptrac.yaml", "deptrac:\n")
+        write("release", "")
+        waitUntilIdle()
+
+        assertEquals(2, runCount())
+    }
+
+    fun testOtherFilesAndSwitchedOffSavingStartNothing() {
+        fakeDeptrac("echo '${report()}'")
+
+        saveInIde("notes.txt")
+        assertTrue(service.isIdle)
+
+        settings.runOnChange = false
+        saveInIde("src/A.php")
+        assertTrue(service.isIdle)
+        assertEquals(0, runCount())
+    }
+
+    fun testManualRunSavesOpenDocumentsFirst() {
+        fakeDeptrac("cat src/A.php > seen.log\necho '${report()}'")
+        saveInIde("src/A.php", "old\n")
+        service.cancel()
+        val file = LocalFileSystem.getInstance()
+            .refreshAndFindFileByNioFile(root.resolve("src/A.php"))!!
+        val document = FileDocumentManager.getInstance().getDocument(file)!!
+        WriteCommandAction.runWriteCommandAction(project) { document.setText("new\n") }
+
+        runManually()
+
+        assertEquals("new\n", Files.readString(root.resolve("seen.log")))
+        assertEquals(1, runCount())
+    }
+
+    fun testListenerHearsTheStartAndTheEnd() {
+        fakeDeptrac("$waitForRelease\necho '${report()}'")
+        val heard = mutableListOf<ReportStatus>()
+        project.messageBus.connect(testRootDisposable)
+            .subscribe(ReportListener.TOPIC, ReportListener { heard += snapshot.status })
+
+        service.requestRun(RunReason.MANUAL)
+        waitFor("the start to be announced") { heard == listOf(ReportStatus.RUNNING) }
+        write("release", "")
+        waitUntilIdle()
+
+        assertEquals(listOf(ReportStatus.RUNNING, ReportStatus.SUCCEEDED), heard)
+    }
+
+    fun testADirectRunTakesExtraArgumentsAndLeavesTheStoreAlone() {
+        fakeDeptrac("printf '%s\\n' \"\$@\" > args.log; echo '${report("/app/A.php" to 1)}'")
+        val typed = RunSettings(command = settings.command)
+        settings.command = ""
+
+        val result = runBlocking { DeptracExecution.run(project, typed, listOf("--report-uncovered")) }
+
+        assertEquals(1, (result as RunResult.Success).report.violations.size)
+        assertEquals("--report-uncovered", Files.readAllLines(root.resolve("args.log")).last())
+        assertEquals(ReportSnapshot(), snapshot)
+    }
+
+    fun testTheReportKeepsItsStartTimeAndFailedConfigsAfterAFailedRun() {
+        perConfig()
+        write("one.json", report("/app/A.php" to 1))
+        settings.configFiles = listOf("one", "absent")
+        val asked = Instant.now()
+        runManually()
+        val good = snapshot
+        assertTrue(good.analysedAt!! in asked..Instant.now())
+        assertEquals("absent", good.failedConfigs.single().config)
+
+        settings.configFiles = listOf("absent")
+        runManually()
+
+        assertEquals(ReportStatus.FAILED, snapshot.status)
+        assertEquals(good.analysedAt, snapshot.analysedAt)
+        assertEquals(good.failedConfigs, snapshot.failedConfigs)
+    }
+
+    fun testCancelFromTheProgressBarForgetsTheWaitingRequest() {
+        val clicked = CompletableDeferred<Unit>()
+        // Does what the platform does on a click: it cancels the scope around the work, not the caller.
+        service.withProgress = { action ->
+            // One click: a run started after it has a button of its own, which nobody presses.
+            if (clicked.isCompleted) {
+                action()
+            } else {
+                coroutineScope {
+                    val progress = coroutineContext
+                    val button = launch {
+                        clicked.await()
+                        progress.cancel()
+                    }
+                    action().also { button.cancel() }
+                }
+            }
+        }
+        fakeDeptrac("$waitForRelease\necho '${report()}'")
+        service.requestRun(RunReason.MANUAL)
+        waitFor("the first run") { runCount() == 1 }
+        service.requestRun(RunReason.MANUAL)
+
+        clicked.complete(Unit)
+        waitFor("the first run to stop") { snapshot.status != ReportStatus.RUNNING || runCount() == 2 }
+        write("release", "")
+        waitUntilIdle()
+
+        assertEquals(1, runCount())
+        assertEquals("a repeat was started after the click", ReportStatus.NEVER_RUN, snapshot.status)
+    }
+
+    fun testARequestRightAfterCancelIsNotLost() {
+        fakeDeptrac("$waitForRelease\necho '${report()}'")
+        service.requestRun(RunReason.MANUAL)
+        waitFor("the first run") { runCount() == 1 }
+
+        service.cancel()
+        service.requestRun(RunReason.MANUAL)
+        waitFor("the second run") { runCount() == 2 }
+        write("release", "")
+        waitUntilIdle()
+
+        assertEquals(ReportStatus.SUCCEEDED, snapshot.status)
+    }
+
+    fun testAWorkingDirectoryThatIsNoPathAtAll() {
+        fakeDeptrac("echo '${report()}'")
+        settings.workingDirectory = "a\u0000b"
+
+        runManually()
+
+        assertEquals(FailureKind.WORKING_DIRECTORY_MISSING, snapshot.failure?.kind)
+        assertEquals(0, runCount())
+    }
+
+    fun testAProgramGivenRelativeToTheWorkingDirectory() {
+        val script = write("app/bin/fake-deptrac", "#!/bin/sh\necho '${report()}'\n")
+        assertTrue(script.toFile().setExecutable(true))
+        settings.command = "bin/fake-deptrac"
+        settings.workingDirectory = "app"
+
+        runManually()
+
+        assertEquals(ReportStatus.SUCCEEDED, snapshot.status)
+    }
+}

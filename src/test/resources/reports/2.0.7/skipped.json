@@ -1,0 +1,32 @@
+{
+    "Report": {
+        "Violations": 1,
+        "Skipped violations": 1,
+        "Uncovered": 0,
+        "Allowed": 3,
+        "Warnings": 0,
+        "Errors": 0
+    },
+    "files": {
+        "\/app\/src\/Domain\/Order\/Order.php": {
+            "messages": [
+                {
+                    "message": "App\\Domain\\Order\\Order should not depend on App\\Infrastructure\\Warehouse\\StockGateway (Domain on Infrastructure)",
+                    "line": 11,
+                    "type": "warning"
+                }
+            ],
+            "violations": 1
+        },
+        "\/app\/src\/Application\/Payment\/PayOrder.php": {
+            "messages": [
+                {
+                    "message": "App\\Application\\Payment\\PayOrder must not depend on App\\Infrastructure\\Payment\\CardTerminal (Application on Infrastructure)",
+                    "line": 13,
+                    "type": "error"
+                }
+            ],
+            "violations": 1
+        }
+    }
+}

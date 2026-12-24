@@ -1,0 +1,24 @@
+<idea-plugin>
+    <extensions defaultExtensionNs="com.intellij">
+        <toolWindow id="LayerFence"
+                    anchor="bottom"
+                    icon="/icons/layerfence.svg"
+                    factoryClass="io.github.dykyiroman.layerfence.toolwindow.LayerFenceToolWindowFactory"/>
+        <iconMapper mappingFile="LayerFenceIconMappings.json"/>
+    </extensions>
+
+    <actions resource-bundle="messages.LayerFenceBundle">
+        <group id="LayerFence" popup="true">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <action id="LayerFence.Run"
+                    class="io.github.dykyiroman.layerfence.toolwindow.RunAnalysisAction"
+                    icon="AllIcons.Actions.Execute"/>
+            <action id="LayerFence.Stop"
+                    class="io.github.dykyiroman.layerfence.toolwindow.StopAnalysisAction"
+                    icon="AllIcons.Actions.Suspend"/>
+            <action id="LayerFence.Configure"
+                    class="io.github.dykyiroman.layerfence.toolwindow.ConfigureAction"
+                    icon="AllIcons.General.Settings"/>
+        </group>
+    </actions>
+</idea-plugin>

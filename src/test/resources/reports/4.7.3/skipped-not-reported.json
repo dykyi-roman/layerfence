@@ -1,0 +1,22 @@
+{
+    "Report": {
+        "Violations": 1,
+        "Skipped violations": 1,
+        "Uncovered": 0,
+        "Allowed": 3,
+        "Warnings": 0,
+        "Errors": 0
+    },
+    "files": {
+        "\/app\/src\/Application\/Payment\/PayOrder.php": {
+            "messages": [
+                {
+                    "message": "App\\Application\\Payment\\PayOrder must not depend on App\\Infrastructure\\Payment\\CardTerminal (Application on Infrastructure)",
+                    "line": 13,
+                    "type": "error"
+                }
+            ],
+            "violations": 1
+        }
+    }
+}

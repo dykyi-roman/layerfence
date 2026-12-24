@@ -1,0 +1,18 @@
+{
+    "deptrac": "4.7.3",
+    "case": "broken-config",
+    "command": [
+        "php",
+        "vendor/bin/deptrac",
+        "analyse",
+        "--config-file=deptrac.broken-yaml.yaml",
+        "--formatter=json",
+        "--no-progress",
+        "--no-cache"
+    ],
+    "cwd": "/app",
+    "exitCode": 1,
+    "stdoutFile": "broken-config.stdout.txt",
+    "stdoutIsJson": false,
+    "stderr": "\nIn CannotLoadConfiguration.php line 14:\n                                                                               \n  Could not load deptrac.broken-yaml.yaml. Reason: The file \"/app/deptrac.bro  \n  ken-yaml.yaml\" does not contain valid YAML: Indentation problem at line 6 (  \n  near \" collectors: [\").                                                      \n                                                                               \n\n"
+}
