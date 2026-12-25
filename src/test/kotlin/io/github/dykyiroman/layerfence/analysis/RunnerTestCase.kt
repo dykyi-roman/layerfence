@@ -17,8 +17,9 @@ import java.io.IOException
 import java.nio.file.DirectoryNotEmptyException
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Duration.Companion.minutes
 
 /** A trusted project on disk whose Deptrac is a small shell script. */
 abstract class RunnerTestCase : HeavyPlatformTestCase() {
@@ -40,7 +41,7 @@ abstract class RunnerTestCase : HeavyPlatformTestCase() {
         TrustedProjects.setProjectTrusted(project, true)
         root = Files.createDirectories(Path.of(project.basePath!!))
         service.changeDebounce = 200.milliseconds
-        service.timeoutOverride = 20.seconds
+        service.timeoutOverride = 1.minutes
         project.messageBus.connect(testRootDisposable).subscribe(
             Notifications.TOPIC,
             object : Notifications {
@@ -78,7 +79,8 @@ abstract class RunnerTestCase : HeavyPlatformTestCase() {
     }
 
     protected fun waitFor(what: String, condition: () -> Boolean) {
-        PlatformTestUtil.waitWithEventsDispatching("Timed out waiting for $what", condition, 10)
+        // Ends at once when the condition is met. A busy machine may need this long.
+        PlatformTestUtil.waitWithEventsDispatching("Timed out waiting for $what", condition, 90)
     }
 
     protected fun waitUntilIdle() {
@@ -86,9 +88,9 @@ abstract class RunnerTestCase : HeavyPlatformTestCase() {
         PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
     }
 
-    /** Leaves time to do something between a change and the run that follows it, also on a busy machine. */
-    protected fun delayRunsAfterChanges() {
-        service.changeDebounce = 3.seconds
+    /** A change still asks for a run, but it does not come before the end of the test. */
+    protected fun holdRunsAfterChanges() {
+        service.changeDebounce = 1.hours
     }
 
     protected fun runManually() {
@@ -115,16 +117,18 @@ abstract class RunnerTestCase : HeavyPlatformTestCase() {
      */
     protected fun hanging(child: Boolean = false): String {
         val number = if (child) "\$!" else "\$\$"
-        val start = when {
-            !SystemInfo.isWindows -> "echo $number > child.tmp"
-            // The shell of Git for Windows has numbers of its own, and that of a new process changes when it starts.
-            child -> "until grep -qi ping /proc/$number/exename; do :; done; cat /proc/$number/winpid > child.tmp"
-            else -> "cat /proc/$number/winpid > child.tmp"
-        }
-        val save = "$start; mv child.tmp child.pid"
-        // There only a program of Windows itself stays in the tree of processes, so not `sleep`.
-        val program = if (SystemInfo.isWindows) "ping -n 30 127.0.0.1" else "sleep 30"
-        return if (child) "$program > /dev/null 2>&1 &\n$save\nwait" else "$save; exec $program"
+        val output = if (child) "> /dev/null 2>&1" else ""
+        if (!SystemInfo.isWindows) return "sleep 30 $output &\necho $number > child.pid\nwait"
+        // The shell of Git for Windows has numbers of its own. Of the programs it starts only one of Windows itself
+        // stays in the tree of processes, so not `sleep`. The number appears when that program runs: a shell killed
+        // while starting it would leave a half-made process behind.
+        return """
+            ping -n 30 127.0.0.1 $output &
+            until grep -qi ping /proc/$!/exename; do :; done
+            read id < /proc/$number/winpid
+            echo ${'$'}id > child.pid
+            wait
+        """.trimIndent()
     }
 
     protected fun write(name: String, content: String): Path {

@@ -14,7 +14,7 @@ class RunnerProcessTest : RunnerTestCase() {
 
     fun testTimeoutKillsTheProcessAndItsChild() {
         fakeDeptrac(hanging(child = true))
-        // Enough for the script to start its child, also on a busy machine. On Windows it starts five programs.
+        // Enough for the script to start its child, also on a busy machine. On Windows that takes longer.
         service.timeoutOverride = if (SystemInfo.isWindows) 9.seconds else 3.seconds
 
         service.requestRun(RunReason.MANUAL)

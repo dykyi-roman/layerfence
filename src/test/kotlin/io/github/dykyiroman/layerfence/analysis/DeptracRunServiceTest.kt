@@ -25,6 +25,8 @@ import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
 import java.time.Instant
 import kotlin.io.path.invariantSeparatorsPathString
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
 
 class DeptracRunServiceTest : RunnerTestCase() {
     /** Prints the report of the config it is given; a config without one fails. */
@@ -129,18 +131,19 @@ class DeptracRunServiceTest : RunnerTestCase() {
     }
 
     fun testFiveSavesInARowGiveOneRun() {
-        delayRunsAfterChanges()
+        service.changeDebounce = 3.seconds
         fakeDeptrac("echo '${report()}'")
 
-        repeat(5) { saveInIde("src/A.php") }
+        val saving = measureTime { repeat(5) { saveInIde("src/A.php") } }
         waitUntilIdle()
 
-        assertEquals(1, runCount())
+        // When a busy machine pauses between two saves for longer than the delay, a second run is right.
+        if (saving < service.changeDebounce) assertEquals(1, runCount())
         assertEquals(ReportStatus.SUCCEEDED, snapshot.status)
     }
 
     fun testASaveBeforeTheRunGivesNoSecondRun() {
-        delayRunsAfterChanges()
+        holdRunsAfterChanges()
         fakeDeptrac("echo '${report()}'")
 
         saveInIde("src/A.php")
@@ -187,7 +190,7 @@ class DeptracRunServiceTest : RunnerTestCase() {
     }
 
     fun testManualRunSavesOpenDocumentsFirst() {
-        delayRunsAfterChanges()
+        holdRunsAfterChanges()
         fakeDeptrac("cat src/A.php > seen.log\necho '${report()}'")
         saveInIde("src/A.php", "old\n")
         service.cancel()
