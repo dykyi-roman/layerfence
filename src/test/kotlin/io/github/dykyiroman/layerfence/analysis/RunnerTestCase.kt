@@ -13,6 +13,8 @@ import com.intellij.testFramework.PlatformTestUtil
 import io.github.dykyiroman.layerfence.settings.LayerFenceSettings
 import io.github.dykyiroman.layerfence.store.ReportSnapshot
 import io.github.dykyiroman.layerfence.store.ReportStore
+import java.io.IOException
+import java.nio.file.DirectoryNotEmptyException
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.time.Duration.Companion.milliseconds
@@ -54,11 +56,25 @@ abstract class RunnerTestCase : HeavyPlatformTestCase() {
             service.cancel()
             waitFor("the service to stop") { service.isIdle }
             pid()?.let { ProcessHandle.of(it).ifPresent(ProcessHandle::destroyForcibly) }
+            if (SystemInfo.isWindows) waitFor("the programs in the project folder to end") { nobodyWorksIn(root) }
         } finally {
             val previous = headlessTrustProperty
             if (previous == null) System.clearProperty(TRUST_PROPERTY) else System.setProperty(TRUST_PROPERTY, previous)
             super.tearDown()
         }
+    }
+
+    /**
+     * Windows does not delete a folder while a program works in it. What a stopped script has started may outlive it
+     * for a moment: programs of Git for Windows are not in its tree of processes.
+     */
+    private fun nobodyWorksIn(folder: Path): Boolean = try {
+        Files.deleteIfExists(folder)
+        true
+    } catch (_: DirectoryNotEmptyException) {
+        true
+    } catch (_: IOException) {
+        false
     }
 
     protected fun waitFor(what: String, condition: () -> Boolean) {
