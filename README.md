@@ -12,7 +12,7 @@ See [Deptrac](https://github.com/deptrac/deptrac) violations in PhpStorm as soon
 - Marks the class name that breaks a layer rule and says which layer must not depend on which
 - Lists all violations of the project in one panel, grouped by layers, with navigation to the code
 - Runs when PHP files change, in PhpStorm or in another program, or when you ask for it
-- Works with a local Deptrac and with one in a Docker container
+- Works with Deptrac installed locally, in a Docker container or inside WSL
 - Supports several Deptrac config files in one project
 
 ![A line that breaks a rule is typed and saved, and the check starts by itself. Then git changes another file, and the panel shows the second violation. A double click opens its line. After both changes are undone, the panel says: No violations](docs/images/demo.gif)
@@ -92,7 +92,6 @@ The command runs inside WSL, so `php vendor/bin/deptrac` needs no path mapping. 
 - When you stop a run, or it takes too long, `docker exec` ends, but Deptrac inside the container finishes on its own.
 - **Inspect Code** shows the violations of the last report and runs nothing itself. Without a report it stays silent, so run the analysis first.
 - Files outside the project get no marks in the editor. Their violations are in the panel.
-- On Windows, Deptrac in a container has been tested only with the project and Docker inside WSL.
 - There are no quick fixes and no diagram of the layers.
 
 ## Build
