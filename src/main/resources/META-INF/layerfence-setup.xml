@@ -15,5 +15,7 @@
     <projectListeners>
         <listener class="io.github.dykyiroman.layerfence.setup.FailureNotifier"
                   topic="io.github.dykyiroman.layerfence.analysis.RunFailureListener"/>
+        <listener class="io.github.dykyiroman.layerfence.setup.SuccessListener"
+                  topic="io.github.dykyiroman.layerfence.store.ReportListener"/>
     </projectListeners>
 </idea-plugin>

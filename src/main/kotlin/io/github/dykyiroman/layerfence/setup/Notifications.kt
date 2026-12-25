@@ -1,9 +1,13 @@
 package io.github.dykyiroman.layerfence.setup
 
 import com.intellij.ide.util.PropertiesComponent
+import com.intellij.notification.Notification
 import com.intellij.notification.NotificationAction
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.components.Service
+import com.intellij.openapi.components.service
 import com.intellij.openapi.options.ShowSettingsUtil
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.startup.ProjectActivity
@@ -12,21 +16,50 @@ import io.github.dykyiroman.layerfence.LayerFenceBundle.message
 import io.github.dykyiroman.layerfence.analysis.RunFailureListener
 import io.github.dykyiroman.layerfence.runner.FailureKind
 import io.github.dykyiroman.layerfence.settings.LayerFenceSettings
+import io.github.dykyiroman.layerfence.store.ReportListener
+import io.github.dykyiroman.layerfence.store.ReportStatus
+import io.github.dykyiroman.layerfence.store.ReportStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicReference
 
-/** A balloon whose button opens the settings. Its [content] is HTML. */
-private fun notify(project: Project, title: String, content: String, type: NotificationType) {
-    NotificationGroupManager.getInstance()
-        .getNotificationGroup("LayerFence")
-        .createNotification(title, content, type)
-        .addAction(
-            NotificationAction.createSimpleExpiring(message("notification.configure")) {
-                ShowSettingsUtil.getInstance().showSettingsDialog(project, LayerFenceConfigurable::class.java)
-            },
-        )
-        .notify(project)
+/** Shows one message at a time and takes it back when it is outdated. */
+@Service(Service.Level.PROJECT)
+internal class Messages(private val project: Project) : Disposable {
+    private val shown = AtomicReference<Notification?>()
+
+    /** A balloon whose button opens the settings. Its [content] is HTML. */
+    fun show(title: String, content: String, type: NotificationType) {
+        val notification = NotificationGroupManager.getInstance()
+            .getNotificationGroup("LayerFence")
+            .createNotification(title, content, type)
+            .setRemoveWhenExpired(true)
+            .addAction(
+                NotificationAction.createSimpleExpiring(message("notification.configure")) {
+                    ShowSettingsUtil.getInstance().showSettingsDialog(project, LayerFenceConfigurable::class.java)
+                },
+            )
+        shown.getAndSet(notification)?.expire()
+        notification.notify(project)
+    }
+
+    fun takeBack() {
+        shown.getAndSet(null)?.expire()
+    }
+
+    /** A message left in the list of notifications keeps a plugin that was turned off in memory. */
+    override fun dispose() = takeBack()
+}
+
+/** Everything was checked, so whatever a message says about an earlier run is no longer true. */
+internal class SuccessListener(private val project: Project) : ReportListener {
+    override fun reportChanged() {
+        val snapshot = project.service<ReportStore>().snapshot
+        if (snapshot.status == ReportStatus.SUCCEEDED && snapshot.failedConfigs.isEmpty()) {
+            project.service<Messages>().takeBack()
+        }
+    }
 }
 
 internal class FailureNotifier(private val project: Project) : RunFailureListener {
@@ -34,7 +67,7 @@ internal class FailureNotifier(private val project: Project) : RunFailureListene
         val content =
             if (failedConfigs.isEmpty()) kind.hint
             else message("notification.failedConfigs", escapeXmlEntities(failedConfigs.joinToString()), kind.hint)
-        notify(project, kind.title, content, NotificationType.ERROR)
+        project.service<Messages>().show(kind.title, content, NotificationType.ERROR)
     }
 }
 
@@ -51,8 +84,7 @@ internal class FirstRunOffer : ProjectActivity {
         if (found.configs.isEmpty()) return
 
         properties.setValue(SHOWN, true)
-        notify(
-            project,
+        project.service<Messages>().show(
             message("notification.found.title"),
             message("notification.found.content"),
             NotificationType.INFORMATION,

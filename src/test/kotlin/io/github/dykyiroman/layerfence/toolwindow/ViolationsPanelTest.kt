@@ -13,9 +13,11 @@ import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.Separator
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
+import com.intellij.openapi.components.service
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.ide.CopyPasteManager
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.IconLoader
 import com.intellij.openapi.wm.ToolWindowEP
 import com.intellij.ui.components.JBTextArea
@@ -49,6 +51,22 @@ class ViolationsPanelTest : PanelTestCase() {
         super.setUp()
         // Without this tests answer for the data of a component themselves and never ask the panel.
         HeadlessDataManager.fallbackToProductionDataManager(testRootDisposable)
+    }
+
+    /** The IDE would hold the icon for ten more minutes, and with it the plugin that was turned off. */
+    fun testTheIconIsForgottenWithThePlugin() {
+        IconLoader.activate()
+        try {
+            val icon = IconLoader.getIcon("/icons/layerfence.svg", javaClass.classLoader)
+            val disabled = IconLoader.getDisabledIcon(icon)
+            assertSame(disabled, IconLoader.getDisabledIcon(icon))
+
+            Disposer.dispose(service<IconCleaner>())
+
+            assertNotSame(disabled, IconLoader.getDisabledIcon(icon))
+        } finally {
+            IconLoader.deactivate()
+        }
     }
 
     fun testTheToolWindowAndTheActionsAreRegistered() {
