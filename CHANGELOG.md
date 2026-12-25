@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [1.0.1]
+
+### Fixed
+
+- The settings page is no longer wider than its window, and it scrolls to the answer of the **Test** button
+- PhpStorm no longer advises a restart after you turn the plugin off
+- A message about a failed analysis goes away as soon as everything is checked again
+
 ## [1.0.0]
 
 ### Added

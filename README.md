@@ -24,7 +24,7 @@ See [Deptrac](https://github.com/deptrac/deptrac) violations in PhpStorm as soon
 
 ## Install
 
-1. Download the ZIP from [Releases](https://github.com/dykyi-roman/layerfence/releases). If there is none yet, build it with `./gradlew buildPlugin` and take it from `build/distributions`
+1. Download `LayerFence-<version>.zip` from the [latest release](https://github.com/dykyi-roman/layerfence/releases/latest)
 2. In PhpStorm open **Settings | Plugins**, press the gear icon, choose **Install Plugin from Disk…** and select the ZIP
 
 ## Set up
