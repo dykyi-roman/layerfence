@@ -9,6 +9,7 @@ import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogPanel
 import com.intellij.openapi.ui.TextFieldWithBrowseButton
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.ui.DocumentAdapter
 import com.intellij.ui.ToolbarDecorator
 import com.intellij.ui.components.ActionLink
@@ -19,8 +20,10 @@ import com.intellij.ui.components.JBTextArea
 import com.intellij.ui.components.JBTextField
 import com.intellij.ui.components.panels.VerticalLayout
 import com.intellij.ui.dsl.builder.AlignX
+import com.intellij.ui.dsl.builder.COLUMNS_SHORT
 import com.intellij.ui.dsl.builder.LabelPosition
 import com.intellij.ui.dsl.builder.Row
+import com.intellij.ui.dsl.builder.columns
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.ui.table.JBTable
 import com.intellij.util.ui.JBUI
@@ -33,12 +36,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.awt.Rectangle
 import java.nio.file.Path
 import javax.swing.JButton
 import javax.swing.JComponent
 import javax.swing.JPanel
 import javax.swing.JSpinner
 import javax.swing.SpinnerNumberModel
+import javax.swing.SwingUtilities
 import javax.swing.event.DocumentEvent
 import javax.swing.table.DefaultTableModel
 
@@ -97,9 +102,11 @@ internal class SettingsPage(private val project: Project) {
             project,
             FileChooserDescriptorFactory.singleDir().withTitle(message("settings.directory.chooser")),
         )
+        // No row may be as wide as its text: a page wider than the settings window has to be scrolled sideways.
         return panel {
             row(message("settings.command.label")) {
-                cell(command).align(AlignX.FILL).comment(message("settings.command.comment"))
+                cell(command).columns(COLUMNS_SHORT).align(AlignX.FILL)
+                    .comment(message("settings.command.comment"), COMMENT_WIDTH)
             }
             terminalRow = row("") {
                 icon(AllIcons.General.Warning)
@@ -110,7 +117,8 @@ internal class SettingsPage(private val project: Project) {
             }
             row("") { cell(foundDeptrac) }
             row(message("settings.directory.label")) {
-                cell(workingDirectory).align(AlignX.FILL).comment(message("settings.directory.comment"))
+                cell(workingDirectory).columns(COLUMNS_SHORT).align(AlignX.FILL)
+                    .comment(message("settings.directory.comment"), COMMENT_WIDTH)
             }
             row {
                 cell(decorated(configTable, configs)).align(AlignX.FILL)
@@ -119,7 +127,7 @@ internal class SettingsPage(private val project: Project) {
             }
             clashRow = row {
                 icon(AllIcons.General.Warning)
-                text(message("settings.configs.clash"))
+                text(message("settings.configs.clash"), COMMENT_WIDTH)
             }
             row { cell(foundConfigs) }
             row {
@@ -191,7 +199,7 @@ internal class SettingsPage(private val project: Project) {
         testJob?.cancel()
         testButton.isEnabled = false
         val cancel = ActionLink(message("settings.test.cancel")) { cancelTest() }
-        show(answerPanel, listOf(row(JBLabel(message("settings.test.running")), cancel)))
+        showUnderTheButton(listOf(row(JBLabel(message("settings.test.running")), cancel)))
         val run = values().normalized().toRunSettings()
         // The dialog is modal: without its modality the answer would wait until it is closed.
         val modality = ModalityState.stateForComponent(testButton).asContextElement()
@@ -242,7 +250,13 @@ internal class SettingsPage(private val project: Project) {
                 }
             }
         }
+        showUnderTheButton(components)
+    }
+
+    /** The button may be at the lower edge of the window: without scrolling, what appears under it is out of sight. */
+    private fun showUnderTheButton(components: List<JComponent>) {
         show(answerPanel, components)
+        SwingUtilities.invokeLater { answerPanel.scrollRectToVisible(Rectangle(answerPanel.size)) }
     }
 
     private fun use(mapping: PathMapping) {
@@ -267,15 +281,17 @@ internal class SettingsPage(private val project: Project) {
             .takeIf { command.text.isBlank() }
             .orEmpty()
             .take(OFFERS)
-            .map { folder ->
+            .flatMap { folder ->
                 val relative = ProjectScan.relative(root, folder)
                 val name = relative.ifEmpty { message("settings.projectRoot") }
-                row(
-                    JBLabel(message("settings.command.found", name)),
-                    ActionLink(message("settings.command.use")) {
-                        workingDirectory.text = relative
-                        command.text = LOCAL_COMMAND
-                    },
+                listOf(
+                    JBLabel(message("settings.command.found", short(name))).apply { toolTipText = name },
+                    leading(
+                        ActionLink(message("settings.command.use")) {
+                            workingDirectory.text = relative
+                            command.text = LOCAL_COMMAND
+                        },
+                    ),
                 )
             }
         show(foundDeptrac, installations)
@@ -284,7 +300,10 @@ internal class SettingsPage(private val project: Project) {
             .orEmpty()
             .filterNot { it in listed }
         val links = offered.take(OFFERS).map { path ->
-            leading(ActionLink(message("settings.configs.add", path)) { configs.addRow(arrayOf(path)) })
+            leading(
+                ActionLink(message("settings.configs.add", short(path))) { configs.addRow(arrayOf(path)) }
+                    .apply { toolTipText = path },
+            )
         }
         val more = offered.size - links.size
         val header = if (links.isEmpty()) emptyList() else listOf(JBLabel(message("settings.configs.found")))
@@ -333,6 +352,8 @@ internal class SettingsPage(private val project: Project) {
         return value?.toString().orEmpty()
     }
 
+    private fun short(path: String) = StringUtil.shortenPathWithEllipsis(path, PATH_LENGTH, true)
+
     private fun column() = JPanel(VerticalLayout(JBUI.scale(4))).apply { isOpaque = false }
 
     /** Keeps a link or a label at its own width in a column. */
@@ -366,6 +387,10 @@ internal class SettingsPage(private val project: Project) {
     private companion object {
         const val LOCAL_COMMAND = "php vendor/bin/deptrac"
         const val OFFERS = 5
+
+        // In characters. The usual 70 do not fit next to a label into the settings window as it first opens.
+        const val COMMENT_WIDTH = 55
+        const val PATH_LENGTH = 45
         const val TEXT_WIDTH = 500
         const val TABLE_HEIGHT = 100
         const val DETAILS_HEIGHT = 120

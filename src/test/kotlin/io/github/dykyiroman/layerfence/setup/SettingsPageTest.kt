@@ -5,17 +5,29 @@ import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.options.Configurable
+import com.intellij.openapi.util.Disposer
+import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.ui.components.ActionLink
+import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import io.github.dykyiroman.layerfence.Screenshots
 import io.github.dykyiroman.layerfence.analysis.RunnerTestCase
 import io.github.dykyiroman.layerfence.runner.FailureKind
+import io.github.dykyiroman.layerfence.runner.RunResult
 import io.github.dykyiroman.layerfence.settings.PathMapping
 import io.github.dykyiroman.layerfence.store.ReportStatus
 import kotlinx.coroutines.runBlocking
+import java.awt.BorderLayout
+import java.awt.Container
+import java.awt.Font
+import java.awt.Rectangle
 import java.nio.file.Files
 import javax.swing.JComponent
 import javax.swing.JLabel
+import javax.swing.JPanel
+import javax.swing.SwingUtilities
+import javax.swing.UIManager
+import javax.swing.plaf.FontUIResource
 import javax.swing.text.JTextComponent
 import kotlin.io.path.invariantSeparatorsPathString
 
@@ -62,6 +74,14 @@ class SettingsPageTest : RunnerTestCase() {
     }
 
     private fun offerFirstRun() = runBlocking { FirstRunOffer().execute(project) }
+
+    /** The IDE brings this font along; the look of tests has a narrower one. One pixel larger than usual, to be safe. */
+    private fun useFont(font: FontUIResource) {
+        val defaults = UIManager.getDefaults()
+        val before = defaults.keys.toList().filterIsInstance<String>().filter { it.endsWith(".font") }.associateWith { defaults[it] }
+        Disposer.register(testRootDisposable) { defaults.putAll(before) }
+        before.keys.forEach { defaults[it] = font }
+    }
 
     fun testThePageAndTheStartupActivityAreRegistered() {
         val registered = Configurable.PROJECT_CONFIGURABLE.getExtensions(project)
@@ -228,6 +248,66 @@ class SettingsPageTest : RunnerTestCase() {
         open()
 
         assertEquals(0, page.command.caretPosition)
+    }
+
+    /** The settings window first opens 900 pixels wide and leaves 630 of them to a page. A wider one is cut off. */
+    fun testThePageFitsTheSettingsWindow() {
+        useFont(FontUIResource("Inter", Font.PLAIN, 14))
+        val folder = "applications/warehouse-and-delivery-backend"
+        write("composer.json", "{}")
+        write("vendor/bin/deptrac", "")
+        write("$folder/composer.json", "{}")
+        write("$folder/vendor/bin/deptrac", "")
+        write("$folder/deptrac-bounded-contexts.yaml", "")
+        open()
+        assertEquals("Inter", page.command.font.family)
+        fun assertFits(state: String) {
+            val width = page.component.preferredSize.width
+            assertTrue("$state: $width pixels", width <= JBUI.scale(630))
+        }
+        waitFor("the scan") { offerConfigs().isNotEmpty() && links(page.foundDeptrac).size == 2 }
+        assertFits("offers")
+
+        page.command.text = "docker exec -it -w /var/www/html/$folder my-php php vendor/bin/deptrac --config-file=a.yaml"
+        page.workingDirectory.text = "/home/user/projects/shop/$folder/".repeat(2)
+        page.configs.addRow(arrayOf("$folder/deptrac-bounded-contexts.yaml"))
+        page.mappings.addRow(arrayOf("/var/www/html/$folder", "/home/user/projects/shop/$folder"))
+        assertFits("warnings")
+
+        val mapping = PathMapping("/home/user/projects/shop/$folder", "/var/www/html/$folder")
+        val lines = listOf(TestAnswer.suggestionLine(mapping), "a line longer than the page ".repeat(20))
+        page.show(TestAnswer(TestAnswer.Level.WARNING, "Deptrac works", lines, "output ".repeat(200), mapping))
+        assertFits("answer")
+        FailureKind.entries.forEach {
+            page.show(TestAnswer.of(RunResult.Failure(it, "a line of the program ".repeat(9)), null))
+            assertFits(it.name)
+        }
+    }
+
+    /** In a small window the button is at the lower edge, and nothing would seem to happen after a click. */
+    fun testTheAnswerIsScrolledIntoView() {
+        fakeDeptrac("echo '${report()}'")
+        open()
+        val asked = mutableListOf<Int>()
+        val window = object : JPanel(BorderLayout()) {
+            override fun scrollRectToVisible(area: Rectangle) {
+                asked += area.y
+            }
+        }
+        window.add(page.component)
+        window.setSize(JBUI.scale(630), JBUI.scale(400))
+        layOut(window)
+
+        runTestButton()
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+
+        val top = SwingUtilities.convertPoint(page.answerPanel, 0, 0, window).y
+        assertEquals("for the progress and for the answer", listOf(top, top), asked)
+    }
+
+    private fun layOut(container: Container) {
+        container.doLayout()
+        container.components.filterIsInstance<Container>().forEach(::layOut)
     }
 
     fun testClosingThePageStopsTheTestRun() {
