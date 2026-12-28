@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Checks the plugin against a real Deptrac installed by Composer. Needs PHP and Composer.
 # Usage: src/test/real-deptrac.sh 4.7
+#        src/test/real-deptrac.sh latest
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 
@@ -10,7 +11,13 @@ trap 'rm -rf "$folder" || true' EXIT
 project="$folder/my shöp"
 cp -R "$here/resources/project" "$project"
 cd "$project"
-composer require --dev --no-interaction --no-progress "deptrac/deptrac:~$1.0"
+if [ "$1" = latest ]; then
+    composer require --dev --no-interaction --no-progress deptrac/deptrac
+    # An older PHP quietly gets an older Deptrac. Fail then, instead of checking the wrong one.
+    composer outdated --direct --strict --ignore-platform-reqs deptrac/deptrac
+else
+    composer require --dev --no-interaction --no-progress "deptrac/deptrac:~$1.0"
+fi
 php vendor/bin/deptrac --version
 
 # Git for Windows gives folders names of its own, which other programs do not understand.

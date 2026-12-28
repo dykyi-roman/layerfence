@@ -16,6 +16,9 @@ plugins {
 val localVerifyIde = providers.gradleProperty("verifyIdePath")
     .orElse(providers.environmentVariable("LAYERFENCE_VERIFY_IDE_PATH"))
 
+// Optional, for the weekly check: verify against whatever PhpStorm is the newest today.
+val verifyLatest = providers.gradleProperty("verifyLatest")
+
 dependencies {
     testImplementation("junit:junit:4.13.2")
 
@@ -85,12 +88,17 @@ intellijPlatform {
         )
 
         ides {
-            create(IntelliJPlatformType.PhpStorm, "2026.1")
-
-            if (localVerifyIde.isPresent) {
-                local(file(localVerifyIde.get()))
+            if (verifyLatest.isPresent) {
+                // The newest build of every line since 2026.1, early access included.
+                recommended()
             } else {
-                create(IntelliJPlatformType.PhpStorm, "2026.3.2")
+                create(IntelliJPlatformType.PhpStorm, "2026.1")
+
+                if (localVerifyIde.isPresent) {
+                    local(file(localVerifyIde.get()))
+                } else {
+                    create(IntelliJPlatformType.PhpStorm, "2026.3.2")
+                }
             }
         }
     }

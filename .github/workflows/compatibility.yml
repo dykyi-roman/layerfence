@@ -1,0 +1,54 @@
+name: Compatibility
+
+# People install the plugin into versions of PhpStorm and next to versions of Deptrac that came out after it.
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  phpstorm:
+    name: Latest PhpStorm
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Several copies of PhpStorm need more room than a fresh machine has.
+      - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - run: ./gradlew verifyPlugin -PverifyLatest --console=plain
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: reports-phpstorm
+          path: build/reports/
+
+  deptrac:
+    name: Latest Deptrac
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - run: src/test/real-deptrac.sh latest
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: reports-deptrac
+          path: build/reports/
