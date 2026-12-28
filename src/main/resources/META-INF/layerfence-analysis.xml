@@ -1,4 +1,8 @@
 <idea-plugin>
+    <extensions defaultExtensionNs="com.intellij">
+        <postStartupActivity implementation="io.github.dykyiroman.layerfence.analysis.OpeningRun"/>
+    </extensions>
+
     <projectListeners>
         <listener class="io.github.dykyiroman.layerfence.analysis.FileChangeListener"
                   topic="com.intellij.openapi.vfs.newvfs.BulkFileListener"/>

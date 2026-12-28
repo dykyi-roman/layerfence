@@ -75,6 +75,9 @@ internal class ViolationsPanel(private val project: Project) :
 
     private val navigator = Navigator(project)
 
+    /** What [showNew] was asked for before there was a row to show. */
+    private var wanted = emptySet<String>()
+
     /** One thread, so that states arrive in the order of the changes. */
     private val builder = AppExecutorUtil.createBoundedApplicationPoolExecutor("LayerFence tool window", 1)
 
@@ -99,6 +102,28 @@ internal class ViolationsPanel(private val project: Project) :
             if (it.changeFlags and HierarchyEvent.SHOWING_CHANGED.toLong() != 0L && isShowing) refresh()
         }
         refresh()
+    }
+
+    /**
+     * Opens, selects and scrolls to the first new violation with one of these messages of Deptrac, now or as soon
+     * as its row is there.
+     */
+    fun showNew(messages: Set<String>) {
+        val listed = project.service<ReportStore>().snapshot.violations
+            .any { it.isNew && it.violation.message in messages }
+        wanted = if (selectNew(messages) || !listed) emptySet() else messages
+    }
+
+    private fun selectNew(messages: Set<String>): Boolean {
+        // Not the root of the last state built: the tree keeps the old one while the rows stay the same.
+        val node = (treeModel.root as DefaultMutableTreeNode).preorderEnumeration().asSequence()
+            .map { it as DefaultMutableTreeNode }
+            .firstOrNull { row -> (row.userObject as? ViolationNode)?.let { it.isNew && it.tooltip in messages } == true }
+            ?: return false
+        val path = TreePath(node.path)
+        tree.selectionPath = path
+        tree.scrollPathToVisible(path)
+        return true
     }
 
     /** Takes the snapshot here, builds the rows in the background and shows them back on the UI thread. */
@@ -139,6 +164,7 @@ internal class ViolationsPanel(private val project: Project) :
         ActivityTracker.getInstance().inc()
         revalidate()
         repaint()
+        if (wanted.isNotEmpty()) showNew(wanted)
     }
 
     /** Open rows and the selection stay; rows that were not there before open as on the first show. */
@@ -264,6 +290,7 @@ internal class ViolationsPanel(private val project: Project) :
         group.add(common.createExpandAllAction(expander, tree))
         group.add(common.createCollapseAllAction(expander, tree))
         group.addSeparator()
+        group.add(actions.getAction("LayerFence.MarkAllAsSeen"))
         group.add(actions.getAction("LayerFence.Configure"))
         val toolbar = actions.createActionToolbar("LayerFenceToolWindow", group, false)
         toolbar.targetComponent = this

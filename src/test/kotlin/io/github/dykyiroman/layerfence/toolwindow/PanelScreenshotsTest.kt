@@ -96,6 +96,18 @@ class PanelScreenshotsTest : PanelTestCase() {
         assertEquals(FailureKind.DOCKER_UNAVAILABLE, snapshot.failure?.kind)
     }
 
+    fun testScreenshotOfNewViolations() {
+        val old = arrayOf("src/Domain/Order.php" to 9, "src/Domain/Invoice.php" to 7)
+        deptracPrints(layered(*old))
+        runManually()
+        waitForState("the list") { it.nodes.isNotEmpty() }
+
+        deptracPrints(layered(*old, "src/Domain/Order.php" to 14, "src/Domain/Refund.php" to 21))
+        runManually()
+        waitForState("the new rows") { "2 new" in it.status && "took" in it.status }
+        picture("panel-new")
+    }
+
     private companion object {
         const val WIDTH = 900
         const val HEIGHT = 320

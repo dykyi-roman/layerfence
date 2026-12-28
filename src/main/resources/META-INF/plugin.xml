@@ -7,7 +7,8 @@
         <ul>
             <li>Marks the class name that breaks a layer rule and says which layer must not depend on which</li>
             <li>Lists all violations of the project in one panel, grouped by layers, with navigation to the code</li>
-            <li>Runs when PHP files change, in PhpStorm or in another program, or when you ask for it</li>
+            <li>Tells you about a new violation when its code is not on the screen</li>
+            <li>Runs when you open the project, when PHP files change in PhpStorm or in another program, and when you ask for it</li>
             <li>Works with Deptrac installed locally, in a Docker container or inside WSL</li>
             <li>Supports several Deptrac config files in one project</li>
         </ul>

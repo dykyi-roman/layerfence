@@ -79,8 +79,12 @@ internal class SettingsPage(private val project: Project) {
     private val configTable = table(configs)
     private val mappingTable = table(mappings)
     private var files = ProjectFiles()
+    private var commands = emptyList<CommandOffer>()
     private var scanJob: Job? = null
     private var testJob: Job? = null
+
+    /** Replaced by tests: an interpreter in Docker needs plugins that are not there. Called in the background. */
+    var readInterpreter: () -> InterpreterSetup? = { ProjectInterpreter.read(project) }
 
     private lateinit var terminalRow: Row
     private lateinit var clashRow: Row
@@ -179,12 +183,15 @@ internal class SettingsPage(private val project: Project) {
 
     /** Looks through the project in the background. Nothing is filled in until the user asks for it. */
     fun scan() {
-        val root = project.basePath ?: return
+        val root = project.basePath?.let(Path::of) ?: return
+        scanJob?.cancel()
         scanJob = project.service<SettingsScope>().scope.launch(Dispatchers.IO) {
-            val found = ProjectScan.scan(Path.of(root))
+            val found = ProjectScan.scan(root)
+            val offered = InterpreterCommand.offers(readInterpreter(), root, found.deptracFolders)
             // Only components of this page change, so it may happen under any dialog.
             withContext(Dispatchers.EDT + ModalityState.any().asContextElement()) {
                 files = found
+                commands = offered
                 showOffers()
             }
         }
@@ -199,7 +206,8 @@ internal class SettingsPage(private val project: Project) {
         testJob?.cancel()
         testButton.isEnabled = false
         val cancel = ActionLink(message("settings.test.cancel")) { cancelTest() }
-        showUnderTheButton(listOf(row(JBLabel(message("settings.test.running")), cancel)))
+        show(answerPanel, listOf(row(JBLabel(message("settings.test.running")), cancel)))
+        scrollToTheAnswer()
         val run = values().normalized().toRunSettings()
         // The dialog is modal: without its modality the answer would wait until it is closed.
         val modality = ModalityState.stateForComponent(testButton).asContextElement()
@@ -250,22 +258,50 @@ internal class SettingsPage(private val project: Project) {
                 }
             }
         }
-        showUnderTheButton(components)
+        // Someone who has scrolled away while Deptrac ran is not pulled back. A row not laid out yet has no height.
+        val follow = answerPanel.height == 0 || !answerPanel.visibleRect.isEmpty
+        show(answerPanel, components)
+        if (follow) scrollToTheAnswer()
     }
 
     /** The button may be at the lower edge of the window: without scrolling, what appears under it is out of sight. */
-    private fun showUnderTheButton(components: List<JComponent>) {
-        show(answerPanel, components)
+    private fun scrollToTheAnswer() {
         SwingUtilities.invokeLater { answerPanel.scrollRectToVisible(Rectangle(answerPanel.size)) }
     }
 
     private fun use(mapping: PathMapping) {
+        add(mapping)
+        // The answer on the screen is about the old table.
+        test()
+    }
+
+    private fun add(mapping: PathMapping) {
         stopEditing()
         val changed = mapping.addedTo(values().pathMappings)
         mappings.rowCount = 0
         changed.forEach { mappings.addRow(arrayOf(it.remotePath, it.localPath)) }
-        // The answer on the screen is about the old table.
-        test()
+    }
+
+    /** Fills the fields; nothing is started and nothing is saved. */
+    private fun use(offer: CommandOffer) {
+        offer.mapping?.let(::add)
+        workingDirectory.text = offer.workingDirectory
+        command.text = offer.command
+        command.caretPosition = 0
+    }
+
+    private fun caption(source: CommandOffer.Source): JComponent {
+        // With a long name these sentences are wider than the column, so they may take a second line.
+        fun named(key: String, name: String) =
+            wrapped(message(key, StringUtil.trimMiddle(name, NAME_LENGTH)), CAPTION_WIDTH).apply { toolTipText = name }
+        return when (source) {
+            is CommandOffer.Source.Compose -> named("settings.interpreter.compose", source.service)
+            is CommandOffer.Source.Image -> named("settings.interpreter.image", source.image)
+            is CommandOffer.Source.Installed -> {
+                val name = source.folder.ifEmpty { message("settings.projectRoot") }
+                JBLabel(message("settings.command.found", short(name))).apply { toolTipText = name }
+            }
+        }
     }
 
     /** Warnings about what is typed, and offers from the scan that are not taken yet. */
@@ -277,24 +313,13 @@ internal class SettingsPage(private val project: Project) {
         val root = project.basePath?.let(Path::of) ?: return
         val directory = DeptracExecution.workingDirectory(project, workingDirectory.text)
         // Only into an empty field: one click must not wipe what was typed.
-        val installations = files.deptracFolders
-            .takeIf { command.text.isBlank() }
-            .orEmpty()
-            .take(OFFERS)
-            .flatMap { folder ->
-                val relative = ProjectScan.relative(root, folder)
-                val name = relative.ifEmpty { message("settings.projectRoot") }
-                listOf(
-                    JBLabel(message("settings.command.found", short(name))).apply { toolTipText = name },
-                    leading(
-                        ActionLink(message("settings.command.use")) {
-                            workingDirectory.text = relative
-                            command.text = LOCAL_COMMAND
-                        },
-                    ),
-                )
-            }
-        show(foundDeptrac, installations)
+        val (installed, container) = commands.takeIf { command.text.isBlank() }.orEmpty()
+            .partition { it.source is CommandOffer.Source.Installed }
+        val offers = (container + installed.take(OFFERS)).flatMap { offer ->
+            val link = ActionLink(message("settings.command.use", offer.shortCommand(LINK_LENGTH))) { use(offer) }
+            listOf(caption(offer.source), leading(link.apply { toolTipText = offer.command }))
+        }
+        show(foundDeptrac, offers)
 
         val offered = directory?.let { from -> files.configs.map { ProjectScan.relative(from, it) } }
             .orEmpty()
@@ -368,7 +393,7 @@ internal class SettingsPage(private val project: Project) {
             }
         }
 
-    private fun wrapped(text: String) = JBTextArea(text).apply {
+    private fun wrapped(text: String, width: Int = TEXT_WIDTH) = JBTextArea(text).apply {
         isEditable = false
         isOpaque = false
         lineWrap = true
@@ -377,7 +402,7 @@ internal class SettingsPage(private val project: Project) {
         font = JBUI.Fonts.label()
         foreground = UIUtil.getLabelForeground()
         // A wrapping text reports its height for the width it already has.
-        setSize(JBUI.scale(TEXT_WIDTH), Short.MAX_VALUE.toInt())
+        setSize(JBUI.scale(width), Short.MAX_VALUE.toInt())
     }
 
     private fun onChange(action: () -> Unit) = object : DocumentAdapter() {
@@ -385,13 +410,17 @@ internal class SettingsPage(private val project: Project) {
     }
 
     private companion object {
-        const val LOCAL_COMMAND = "php vendor/bin/deptrac"
         const val OFFERS = 5
 
         // In characters. The usual 70 do not fit next to a label into the settings window as it first opens.
         const val COMMENT_WIDTH = 55
         const val PATH_LENGTH = 45
+        const val NAME_LENGTH = 30
+        const val LINK_LENGTH = 60
         const val TEXT_WIDTH = 500
+
+        // What is left next to the labels of the fields.
+        const val CAPTION_WIDTH = 440
         const val TABLE_HEIGHT = 100
         const val DETAILS_HEIGHT = 120
         const val SHORT_DETAILS = 200

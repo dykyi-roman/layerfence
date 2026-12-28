@@ -27,8 +27,8 @@ import io.github.dykyiroman.layerfence.report.Summary
 import io.github.dykyiroman.layerfence.report.Violation
 import io.github.dykyiroman.layerfence.report.parsed
 import io.github.dykyiroman.layerfence.runner.FailureKind
-import io.github.dykyiroman.layerfence.runner.PathMapper
 import io.github.dykyiroman.layerfence.runner.RunResult
+import io.github.dykyiroman.layerfence.runner.RunSettings
 import io.github.dykyiroman.layerfence.store.ReportStore
 import java.nio.file.Files
 import java.nio.file.Path
@@ -407,7 +407,7 @@ class LayerFenceViolationInspectionTest : BasePlatformTestCase() {
     private fun analyse(vararg violations: Violation, startedAt: Instant = Instant.now().minusSeconds(1800)) {
         val report = DeptracReport(Summary(violations.size, 0, 0, 0, 0, 0), violations.toList(), emptyList())
         ApplicationManager.getApplication().executeOnPooledThread {
-            store.succeeded(RunResult.Success(report, emptyList()), PathMapper(emptyList()), Path.of("/"), startedAt, 1.seconds)
+            store.succeeded(RunResult.Success(report, emptyList()), RunSettings("deptrac"), Path.of("/"), startedAt, 1.seconds)
         }.get()
         PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
     }

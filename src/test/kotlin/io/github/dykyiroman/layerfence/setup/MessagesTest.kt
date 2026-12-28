@@ -1,10 +1,22 @@
 package io.github.dykyiroman.layerfence.setup
 
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
+import com.intellij.testFramework.PlatformTestUtil
 import io.github.dykyiroman.layerfence.analysis.RunnerTestCase
 import io.github.dykyiroman.layerfence.runner.FailureKind
 import kotlinx.coroutines.runBlocking
+
+/** The offer shows its message from the UI thread, which therefore has to stay free. */
+internal fun offerFirstRun(project: Project) {
+    val offer = ApplicationManager.getApplication().executeOnPooledThread {
+        runBlocking { FirstRunOffer().execute(project) }
+    }
+    PlatformTestUtil.waitWithEventsDispatching("Timed out waiting for the offer", { offer.isDone }, 90)
+    offer.get()
+}
 
 class MessagesTest : RunnerTestCase() {
     private fun visibleTitles() = notifications.filterNot { it.isExpired }.map { it.title }
@@ -16,7 +28,7 @@ class MessagesTest : RunnerTestCase() {
 
     fun testOnlyTheLatestMessageIsShown() {
         write("deptrac.yaml", "deptrac:\n")
-        runBlocking { FirstRunOffer().execute(project) }
+        offerFirstRun(project)
         assertEquals(listOf("Deptrac config found"), visibleTitles())
 
         failToStart()

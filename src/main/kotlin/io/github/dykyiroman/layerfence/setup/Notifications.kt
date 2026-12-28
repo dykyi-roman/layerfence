@@ -6,6 +6,7 @@ import com.intellij.notification.NotificationAction
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.options.ShowSettingsUtil
@@ -24,22 +25,17 @@ import kotlinx.coroutines.withContext
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicReference
 
-/** Shows one message at a time and takes it back when it is outdated. */
-@Service(Service.Level.PROJECT)
-internal class Messages(private val project: Project) : Disposable {
+/** A place for one message, which is taken back when it is outdated. */
+internal class MessageSlot(private val project: Project, private val groupId: String) : Disposable {
     private val shown = AtomicReference<Notification?>()
 
-    /** A balloon whose button opens the settings. Its [content] is HTML. */
-    fun show(title: String, content: String, type: NotificationType) {
+    /** A balloon with one button. Its [content] is HTML. */
+    fun show(title: String, content: String, type: NotificationType, button: String, action: () -> Unit) {
         val notification = NotificationGroupManager.getInstance()
-            .getNotificationGroup("LayerFence")
+            .getNotificationGroup(groupId)
             .createNotification(title, content, type)
             .setRemoveWhenExpired(true)
-            .addAction(
-                NotificationAction.createSimpleExpiring(message("notification.configure")) {
-                    ShowSettingsUtil.getInstance().showSettingsDialog(project, LayerFenceConfigurable::class.java)
-                },
-            )
+            .addAction(NotificationAction.createSimpleExpiring(button) { action() })
         shown.getAndSet(notification)?.expire()
         notification.notify(project)
     }
@@ -50,6 +46,22 @@ internal class Messages(private val project: Project) : Disposable {
 
     /** A message left in the list of notifications keeps a plugin that was turned off in memory. */
     override fun dispose() = takeBack()
+}
+
+/** The message about setting up and about runs; its button opens the settings. */
+@Service(Service.Level.PROJECT)
+internal class Messages(private val project: Project) : Disposable {
+    private val slot = MessageSlot(project, "LayerFence")
+
+    fun show(title: String, content: String, type: NotificationType) {
+        slot.show(title, content, type, message("notification.configure")) {
+            ShowSettingsUtil.getInstance().showSettingsDialog(project, LayerFenceConfigurable::class.java)
+        }
+    }
+
+    fun takeBack() = slot.takeBack()
+
+    override fun dispose() = slot.dispose()
 }
 
 /** Everything was checked, so whatever a message says about an earlier run is no longer true. */
@@ -84,11 +96,14 @@ internal class FirstRunOffer : ProjectActivity {
         if (found.configs.isEmpty()) return
 
         properties.setValue(SHOWN, true)
-        project.service<Messages>().show(
-            message("notification.found.title"),
-            message("notification.found.content"),
-            NotificationType.INFORMATION,
-        )
+        // On the UI thread like every other message, so that two of them cannot cross.
+        withContext(Dispatchers.EDT) {
+            project.service<Messages>().show(
+                message("notification.found.title"),
+                message("notification.found.content"),
+                NotificationType.INFORMATION,
+            )
+        }
     }
 
     companion object {

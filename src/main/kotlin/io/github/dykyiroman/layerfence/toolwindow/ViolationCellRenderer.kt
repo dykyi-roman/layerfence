@@ -24,10 +24,13 @@ internal class ViolationCellRenderer : ColoredTreeCellRenderer() {
             NodeKind.VIOLATION -> if (node.dimmed) AllIcons.General.Information else AllIcons.General.Error
             NodeKind.LAYER_GROUP, NodeKind.OTHER_GROUP -> null
         }
-        val main =
-            if (node.dimmed) SimpleTextAttributes.GRAYED_ATTRIBUTES else SimpleTextAttributes.REGULAR_ATTRIBUTES
+        val main = when {
+            node.dimmed -> SimpleTextAttributes.GRAYED_ATTRIBUTES
+            node.isNew -> SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES
+            else -> SimpleTextAttributes.REGULAR_ATTRIBUTES
+        }
         append(node.text, main)
-        val grey = node.count?.toString() ?: node.grey
+        val grey = listOfNotNull(node.count?.toString(), node.grey.ifEmpty { null }).joinToString(" · ")
         if (grey.isNotEmpty()) append("  $grey", SimpleTextAttributes.GRAYED_ATTRIBUTES)
         toolTipText = node.tooltip
     }

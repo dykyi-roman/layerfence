@@ -28,7 +28,9 @@ internal data class Target(val path: String, val line: Int?, val lineText: Strin
  * @property id the same for the same thing in two reports, so that open rows and the selection survive.
  * @property grey the secondary text behind [text].
  * @property copy what copying the row puts on the clipboard.
+ * @property tooltip for a violation the message of Deptrac.
  * @property dimmed the whole row is grey: Deptrac does not count it as a violation.
+ * @property isNew the violation of this row is a new one.
  */
 internal data class ViolationNode(
     val kind: NodeKind,
@@ -38,6 +40,7 @@ internal data class ViolationNode(
     val copy: String = text,
     val tooltip: String? = null,
     val dimmed: Boolean = false,
+    val isNew: Boolean = false,
     val count: Int? = null,
     val target: Target? = null,
     val children: List<ViolationNode> = emptyList(),

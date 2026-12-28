@@ -5,7 +5,16 @@
                     icon="/icons/layerfence.svg"
                     factoryClass="io.github.dykyiroman.layerfence.toolwindow.LayerFenceToolWindowFactory"/>
         <iconMapper mappingFile="LayerFenceIconMappings.json"/>
+        <notificationGroup id="LayerFence.NewViolations"
+                           displayType="BALLOON"
+                           bundle="messages.LayerFenceBundle"
+                           key="notification.group.newViolations"/>
     </extensions>
+
+    <projectListeners>
+        <listener class="io.github.dykyiroman.layerfence.toolwindow.NewViolationsListener"
+                  topic="io.github.dykyiroman.layerfence.store.ReportListener"/>
+    </projectListeners>
 
     <actions resource-bundle="messages.LayerFenceBundle">
         <group id="LayerFence" popup="true">
@@ -16,6 +25,9 @@
             <action id="LayerFence.Stop"
                     class="io.github.dykyiroman.layerfence.toolwindow.StopAnalysisAction"
                     icon="AllIcons.Actions.Suspend"/>
+            <action id="LayerFence.MarkAllAsSeen"
+                    class="io.github.dykyiroman.layerfence.toolwindow.MarkAllAsSeenAction"
+                    icon="AllIcons.Actions.Checked"/>
             <action id="LayerFence.Configure"
                     class="io.github.dykyiroman.layerfence.toolwindow.ConfigureAction"
                     icon="AllIcons.General.Settings"/>

@@ -25,6 +25,7 @@ import kotlin.time.Duration.Companion.minutes
 abstract class RunnerTestCase : HeavyPlatformTestCase() {
     protected lateinit var root: Path
     protected val notifications = mutableListOf<Notification>()
+    protected val newViolationNotifications = mutableListOf<Notification>()
 
     protected val service get() = project.service<DeptracRunService>()
     protected val settings get() = LayerFenceSettings.getInstance(project)
@@ -46,7 +47,10 @@ abstract class RunnerTestCase : HeavyPlatformTestCase() {
             Notifications.TOPIC,
             object : Notifications {
                 override fun notify(notification: Notification) {
-                    if (notification.groupId == "LayerFence") notifications += notification
+                    when (notification.groupId) {
+                        "LayerFence" -> notifications += notification
+                        "LayerFence.NewViolations" -> newViolationNotifications += notification
+                    }
                 }
             },
         )

@@ -2,21 +2,25 @@ package io.github.dykyiroman.layerfence.setup
 
 import com.intellij.icons.AllIcons
 import com.intellij.ide.trustedProjects.TrustedProjects
+import com.intellij.ide.ui.laf.darcula.DarculaLaf
 import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.options.Configurable
 import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.ui.JBColor
 import com.intellij.ui.components.ActionLink
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
+import com.jetbrains.php.config.PhpProjectWorkspaceConfiguration
+import com.jetbrains.php.config.interpreters.PhpInterpreter
+import com.jetbrains.php.config.interpreters.PhpInterpretersManagerImpl
 import io.github.dykyiroman.layerfence.Screenshots
 import io.github.dykyiroman.layerfence.analysis.RunnerTestCase
 import io.github.dykyiroman.layerfence.runner.FailureKind
 import io.github.dykyiroman.layerfence.runner.RunResult
 import io.github.dykyiroman.layerfence.settings.PathMapping
 import io.github.dykyiroman.layerfence.store.ReportStatus
-import kotlinx.coroutines.runBlocking
 import java.awt.BorderLayout
 import java.awt.Container
 import java.awt.Font
@@ -73,8 +77,6 @@ class SettingsPageTest : RunnerTestCase() {
         waitFor("the answer of Test") { page.testButton.isEnabled }
     }
 
-    private fun offerFirstRun() = runBlocking { FirstRunOffer().execute(project) }
-
     /** The IDE brings this font along; the look of tests has a narrower one. One pixel larger than usual, to be safe. */
     private fun useFont(font: FontUIResource) {
         val defaults = UIManager.getDefaults()
@@ -93,10 +95,10 @@ class SettingsPageTest : RunnerTestCase() {
         assertNotNull(activities.findExtension(FirstRunOffer::class.java))
     }
 
-    fun testOpeningTheProjectAndThePageStartsNoProcess() {
+    fun testTheOfferAndThePageStartNoProcess() {
         installDeptrac()
 
-        offerFirstRun()
+        offerFirstRun(project)
         open()
         waitFor("the scan") { links(page.foundDeptrac).isNotEmpty() && offerConfigs().isNotEmpty() }
         waitUntilIdle()
@@ -109,7 +111,7 @@ class SettingsPageTest : RunnerTestCase() {
         // The same with a saved command: neither of the two is a reason to run it.
         PropertiesComponent.getInstance(project).unsetValue(FirstRunOffer.SHOWN)
         fakeDeptrac("touch marker")
-        offerFirstRun()
+        offerFirstRun(project)
         open()
         waitFor("the scan") { offerConfigs().isNotEmpty() }
         waitUntilIdle()
@@ -268,6 +270,17 @@ class SettingsPageTest : RunnerTestCase() {
         waitFor("the scan") { offerConfigs().isNotEmpty() && links(page.foundDeptrac).size == 2 }
         assertFits("offers")
 
+        val long = "warehouse-and-delivery-backend-application"
+        val compose = root.resolve("docker/$long/docker-compose-$long.yml").toString()
+        for (interpreter in listOf(
+            InterpreterSetup.Compose("php-$long", "/usr/local/bin/php8.4", false, listOf(compose)),
+            InterpreterSetup.Image("registry.example.com/$long/php:8.5-cli-alpine", "php", "/opt/project"),
+            InterpreterSetup.Local("/usr/local/Cellar/$long/8.4.1/bin/php"),
+        )) {
+            interpret(interpreter)
+            assertFits(interpreter.toString())
+        }
+
         page.command.text = "docker exec -it -w /var/www/html/$folder my-php php vendor/bin/deptrac --config-file=a.yaml"
         page.workingDirectory.text = "/home/user/projects/shop/$folder/".repeat(2)
         page.configs.addRow(arrayOf("$folder/deptrac-bounded-contexts.yaml"))
@@ -308,6 +321,122 @@ class SettingsPageTest : RunnerTestCase() {
     private fun layOut(container: Container) {
         container.doLayout()
         container.components.filterIsInstance<Container>().forEach(::layOut)
+    }
+
+    /** The answer of an interpreter that a test cannot set up in the IDE. */
+    private fun interpret(interpreter: InterpreterSetup) {
+        val before = links(page.foundDeptrac).firstOrNull()
+        page.readInterpreter = { interpreter }
+        page.scan()
+        waitFor("the offers of $interpreter") { links(page.foundDeptrac).firstOrNull() !== before }
+    }
+
+    /** What stands above each link, from the top. */
+    private fun captions() = page.foundDeptrac.components.mapNotNull {
+        when (it) {
+            is JLabel -> it.text
+            is JTextComponent -> it.text
+            else -> null
+        }
+    }
+
+    fun testAnInterpreterInComposeIsOfferedAboveTheLocalCommand() {
+        installDeptrac()
+        write("docker-compose.yml", "")
+        open()
+        waitFor("the scan") { links(page.foundDeptrac).isNotEmpty() }
+
+        interpret(InterpreterSetup.Compose("php", "php", true, listOf(root.resolve("docker-compose.yml").toString())))
+
+        assertEquals(
+            listOf("PhpStorm runs PHP in Docker Compose, service php.", "Deptrac is installed in the project root."),
+            captions(),
+        )
+        assertEquals(
+            listOf("Use docker compose exec php php vendor/bin/deptrac", "Use php vendor/bin/deptrac"),
+            links(page.foundDeptrac).map { it.text },
+        )
+        page.command.text = "deptrac"
+        assertEmpty(links(page.foundDeptrac))
+        assertEmpty(captions())
+    }
+
+    fun testAnInterpreterInAnImageFillsTheFieldsAndStartsNothing() {
+        installDeptrac()
+        open()
+        interpret(InterpreterSetup.Image("php:8.5-cli", "php", "/opt/project"))
+        val project = root.invariantSeparatorsPathString
+        val command = "docker run --rm -v $project:/opt/project -w /opt/project php:8.5-cli php vendor/bin/deptrac"
+        assertEquals("PhpStorm runs PHP in the Docker image php:8.5-cli.", captions().first())
+        val link = links(page.foundDeptrac).first()
+        assertEquals(command, link.toolTipText)
+        assertTrue(link.text, link.text.length <= "Use ".length + 60)
+        assertTrue(link.text, link.text.endsWith("php:8.5-cli php vendor/bin/deptrac"))
+        page.workingDirectory.text = "elsewhere"
+
+        link.doClick()
+        waitUntilIdle()
+
+        assertEquals(command, page.command.text)
+        assertEquals("", page.workingDirectory.text)
+        assertEquals(listOf(PathMapping(project, "/opt/project")), page.values().pathMappings)
+        assertFalse("Deptrac was started", exists("marker"))
+        assertTrue("the button was pressed", page.testButton.isEnabled)
+        assertEquals("", answerText())
+        assertEquals("nothing is saved before OK", "", settings.command)
+        assertEmpty(settings.pathMappings)
+
+        page.command.text = ""
+        links(page.foundDeptrac).first().doClick()
+
+        assertEquals(listOf(PathMapping(project, "/opt/project")), page.values().pathMappings)
+    }
+
+    fun testTheLocalInterpreterOfTheProjectIsUsed() {
+        installDeptrac()
+        val manager = PhpInterpretersManagerImpl.getInstance(project)
+        val configured = manager.interpreters
+        val interpreter = PhpInterpreter().apply {
+            name = "layerfence-test"
+            homePath = "/opt/layerfence/php8.4"
+        }
+        manager.addInterpreter(interpreter)
+        project.getService(PhpProjectWorkspaceConfiguration::class.java).state!!.interpreterName = interpreter.name
+        try {
+            open()
+            waitFor("the scan") { links(page.foundDeptrac).isNotEmpty() }
+
+            assertEquals(
+                listOf("Use ${interpreter.pathToPhpExecutable} vendor/bin/deptrac"),
+                links(page.foundDeptrac).map { it.text },
+            )
+            assertEquals(listOf("Deptrac is installed in the project root."), captions())
+        } finally {
+            project.getService(PhpProjectWorkspaceConfiguration::class.java).state!!.interpreterName = null
+            manager.interpreters = configured
+        }
+    }
+
+    /** A person who has gone to another field is left there. */
+    fun testAnAnswerDoesNotPullThePageBackToWhatIsOutOfSight() {
+        fakeDeptrac("echo '${report()}'")
+        open()
+        var asked = 0
+        val window = object : JPanel(BorderLayout()) {
+            override fun scrollRectToVisible(area: Rectangle) {
+                asked++
+            }
+        }
+        window.add(page.component)
+        window.setSize(JBUI.scale(630), JBUI.scale(100))
+
+        page.testButton.doClick()
+        layOut(window)
+        assertTrue(page.answerPanel.height > 0 && page.answerPanel.visibleRect.isEmpty)
+        waitFor("the answer of Test") { page.testButton.isEnabled }
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+
+        assertEquals("the click scrolls, the answer does not", 1, asked)
     }
 
     fun testClosingThePageStopsTheTestRun() {
@@ -410,8 +539,8 @@ class SettingsPageTest : RunnerTestCase() {
     fun testTheOfferToSetUpComesOncePerProject() {
         installDeptrac()
 
-        offerFirstRun()
-        offerFirstRun()
+        offerFirstRun(project)
+        offerFirstRun(project)
 
         val offer = notifications.single()
         assertEquals("Deptrac config found", offer.title)
@@ -419,10 +548,10 @@ class SettingsPageTest : RunnerTestCase() {
     }
 
     fun testNoOfferWithoutAConfigOrWithACommand() {
-        offerFirstRun()
+        offerFirstRun(project)
         installDeptrac()
         settings.command = "deptrac"
-        offerFirstRun()
+        offerFirstRun(project)
 
         assertEmpty(notifications)
         assertFalse(PropertiesComponent.getInstance(project).getBoolean(FirstRunOffer.SHOWN))
@@ -480,5 +609,27 @@ class SettingsPageTest : RunnerTestCase() {
         page.configs.addRow(arrayOf("tools/deptrac/deptrac-layers.yaml"))
         runTestButton()
         Screenshots.save(page.component, "settings-test-answer")
+
+        settings.command = ""
+        fun picture(name: String) {
+            open()
+            interpret(InterpreterSetup.Image("php:8.5-cli-alpine", "php", "/opt/project"))
+            Screenshots.save(page.component, name)
+        }
+        picture("settings-interpreter")
+        dark { picture("settings-interpreter-dark") }
+    }
+
+    /** The dark look for one picture; the light one of the tests comes back afterwards. */
+    private fun dark(picture: () -> Unit) {
+        val light = UIManager.getLookAndFeel()
+        try {
+            UIManager.setLookAndFeel(DarculaLaf())
+            JBColor.setDark(true)
+            picture()
+        } finally {
+            UIManager.setLookAndFeel(light)
+            JBColor.setDark(false)
+        }
     }
 }

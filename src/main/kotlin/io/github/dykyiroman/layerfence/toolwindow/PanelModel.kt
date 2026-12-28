@@ -149,8 +149,12 @@ internal class PanelModel(private val projectRoot: String?, private val formatTi
             } else {
                 message("toolwindow.status.violations", errors.size, errors.distinctBy { it.localPath }.size)
             }
-        if (warnings.isEmpty()) return violations
-        return "$violations · ${message("toolwindow.status.warnings", warnings.size)}"
+        val new = errors.count { it.isNew }
+        return listOfNotNull(
+            violations,
+            if (new == 0) null else message("toolwindow.new.count", new),
+            if (warnings.isEmpty()) null else message("toolwindow.status.warnings", warnings.size),
+        ).joinToString(" · ")
     }
 
     /** What Deptrac and PHP printed: of the failed run, of the failed configs and around the report. */

@@ -42,6 +42,7 @@ internal class TreeBuilder(private val projectRoot: String?) {
         kind,
         id,
         text,
+        grey = newCount(violations).orEmpty(),
         count = violations.size,
         children = violations.groupBy { it.localPath }.toSortedMap().map { (path, inFile) -> file(id, path, inFile, withLayers) },
     )
@@ -67,7 +68,7 @@ internal class TreeBuilder(private val projectRoot: String?) {
             NodeKind.FILE,
             id,
             path.substringAfterLast('/'),
-            grey = joined(folderOf(path), missing),
+            grey = joined(folderOf(path), newCount(violations), missing),
             copy = fromRoot(path),
             tooltip = if (found) path else message("toolwindow.missing.tooltip"),
             target = if (found) Target(path, null) else null,
@@ -88,12 +89,22 @@ internal class TreeBuilder(private val projectRoot: String?) {
             id,
             // Without a pair of layers only the message of Deptrac says what is wrong.
             if (withLayers) violation.dependent ?: violation.message else violation.message,
-            grey = joined(violation.line?.let { message("toolwindow.line", it.toString()) }, mark),
+            grey = joined(
+                violation.line?.let { message("toolwindow.line", it.toString()) },
+                mark,
+                if (located.isNew) message("toolwindow.new") else null,
+            ),
             copy = "${place(located.localPath, violation.line)} ${violation.message}",
             tooltip = violation.message,
             dimmed = skipped,
+            isNew = located.isNew,
             target = if (located.fileFound) Target(located.localPath, violation.line, located.lineText) else null,
         )
+    }
+
+    private fun newCount(violations: List<LocatedViolation>): String? {
+        val count = violations.count { it.isNew }
+        return if (count == 0) null else message("toolwindow.new.count", count)
     }
 
     private fun unreadGroup(files: List<UnreadFile>): ViolationNode? {

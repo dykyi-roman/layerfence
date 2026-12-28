@@ -79,7 +79,7 @@ class ViolationsPanelTest : PanelTestCase() {
         val group = action("LayerFence") as DefaultActionGroup
         val manager = ActionManager.getInstance()
         assertEquals(
-            listOf("LayerFence.Run", "LayerFence.Stop", "LayerFence.Configure"),
+            listOf("LayerFence.Run", "LayerFence.Stop", "LayerFence.MarkAllAsSeen", "LayerFence.Configure"),
             group.getChildren(manager).map { manager.getId(it) },
         )
         val tools = action("ToolsMenu") as DefaultActionGroup
@@ -87,19 +87,20 @@ class ViolationsPanelTest : PanelTestCase() {
         assertEquals("Run Analysis", action("LayerFence.Run").templateText)
         assertEquals("Stop Analysis", action("LayerFence.Stop").templateText)
         assertEquals("Settings…", action("LayerFence.Configure").templateText)
+        assertEquals("Mark All as Seen", action("LayerFence.MarkAllAsSeen").templateText)
         for (name in listOf("layerfence.svg", "layerfence_dark.svg", "expui/layerfence@20x20.svg", "expui/layerfence_dark.svg")) {
             assertNotNull(name, javaClass.getResource("/icons/$name"))
         }
         assertNotNull(javaClass.getResource("/LayerFenceIconMappings.json"))
     }
 
-    fun testTheToolbarHasItsFiveButtonsAndTypingSearchesTheTree() {
+    fun testTheToolbarHasItsSixButtonsAndTypingSearchesTheTree() {
         val toolbar = UIUtil.findComponentsOfType(panel, JComponent::class.java).filterIsInstance<ActionToolbar>().single()
         val manager = ActionManager.getInstance()
         val buttons = (toolbar.actionGroup as DefaultActionGroup).getChildren(manager).filterNot { it is Separator }
 
         assertEquals(
-            listOf("LayerFence.Run", "LayerFence.Stop", null, null, "LayerFence.Configure"),
+            listOf("LayerFence.Run", "LayerFence.Stop", null, null, "LayerFence.MarkAllAsSeen", "LayerFence.Configure"),
             buttons.map { manager.getId(it) },
         )
         assertEquals(listOf("Expand All", "Collapse All"), buttons.subList(2, 4).map { it.javaClass.simpleName.toWords() })

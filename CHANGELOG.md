@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [1.1.0]
+
+### Added
+
+- Violations that appear while you work are marked `new` in the panel. If their code is not on the screen, a message names the files, and **Show** opens the panel
+- **Mark All as Seen** in the panel removes the `new` marks
+- Deptrac also runs once when the project opens
+- The settings page offers a ready command for the PHP interpreter of the project: Docker Compose, a Docker image or PHP on this computer
+
+### Changed
+
+- The settings page no longer jumps to the answer of the **Test** button after you have scrolled away from it
+
 ## [1.0.1]
 
 ### Fixed

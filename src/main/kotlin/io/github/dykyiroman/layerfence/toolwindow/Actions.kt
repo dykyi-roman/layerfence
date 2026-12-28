@@ -50,6 +50,15 @@ internal class StopAnalysisAction : LayerFenceAction() {
     }
 }
 
+internal class MarkAllAsSeenAction : LayerFenceAction() {
+    override fun isAvailable(project: Project) =
+        project.service<ReportStore>().snapshot.violations.any { it.isNew }
+
+    override fun actionPerformed(e: AnActionEvent) {
+        e.project?.service<ReportStore>()?.markAllAsSeen()
+    }
+}
+
 internal class ConfigureAction : LayerFenceAction() {
     override fun actionPerformed(e: AnActionEvent) {
         openSettings(e.project ?: return)

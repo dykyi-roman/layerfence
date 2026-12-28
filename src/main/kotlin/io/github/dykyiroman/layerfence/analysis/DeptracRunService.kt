@@ -11,7 +11,6 @@ import com.intellij.platform.ide.progress.withBackgroundProgress
 import io.github.dykyiroman.layerfence.LayerFenceBundle
 import io.github.dykyiroman.layerfence.runner.DeptracExecution
 import io.github.dykyiroman.layerfence.runner.FailureKind
-import io.github.dykyiroman.layerfence.runner.PathMapper
 import io.github.dykyiroman.layerfence.runner.RunResult
 import io.github.dykyiroman.layerfence.runner.toRunSettings
 import io.github.dykyiroman.layerfence.settings.LayerFenceSettings
@@ -160,7 +159,7 @@ class DeptracRunService(private val project: Project, private val scope: Corouti
                 val duration = clock.elapsedNow()
                 val directory = checkNotNull(DeptracExecution.workingDirectory(project, run.workingDirectory))
                 withContext(Dispatchers.IO) {
-                    store.succeeded(result, PathMapper(run.pathMappings), directory, startedAt, duration)
+                    store.succeeded(result, run, directory, startedAt, duration)
                 }
                 val failed = result.failedConfigs
                 if (manual && failed.isNotEmpty()) announce(failed.first().kind, failed.map { it.config })
